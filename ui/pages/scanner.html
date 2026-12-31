@@ -16,7 +16,7 @@ class: article
   <li><code>/.well-known/mta-sts.txt</code> on your <code>mta-sts</code> name, only if your DNS announces it</li>
 </ul>
 <p>We contact a site for at most {{site-reports}} reports a day, no matter how many people ask. Later reports that day use public records only.</p>
-<p>If you've verified the domain yourself, the live certificate check also opens a TLS connection to your site and closes it as soon as the certificate arrives.</p>
+<p>Once you've verified the domain, you can also run a live certificate check. It opens a TLS connection to the domain and one to its <code>www</code> name, and closes each as soon as the certificate arrives. The daily limit above doesn't cover it.</p>
 
 <h2>What we never do</h2>
 <p>We don't scan ports, submit forms, guess passwords or file names, follow links, or test for vulnerabilities. We never connect to your mail servers.</p>
