@@ -75,4 +75,8 @@ Until the first two secrets and the site key are in place, the API answers that 
 - `ui`: the static site, in plain TypeScript and CSS.
 - `docs/design.md`: how it works, and why.
 
-Fonts: [Schibsted Grotesk](ui/static/fonts/schibsted-grotesk-OFL.txt) and [IBM Plex Mono](ui/static/fonts/ibm-plex-mono-OFL.txt), both under the SIL Open Font License.
+## License
+
+The code is under the [MIT License](LICENSE).
+
+The fonts are not. [Schibsted Grotesk](ui/static/fonts/schibsted-grotesk-OFL.txt) and [IBM Plex Mono](ui/static/fonts/ibm-plex-mono-OFL.txt) are under the SIL Open Font License.
