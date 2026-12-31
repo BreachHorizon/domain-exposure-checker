@@ -184,7 +184,7 @@ function dkimPanel(owned: Ownership): HTMLElement {
     "Check DKIM", async (show) => {
       const selectors = input.value.split(/[\s,]+/).filter(Boolean);
       const { findings, requests } = await runStep("dkim", owned, { selectors });
-      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), requestList(requests, "Requests for this check"));
+      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), requestList(requests, true));
     }, el("label", { for: "selectors" }, "Selectors, up to five (optional)"), input);
 }
 
@@ -192,6 +192,6 @@ function certificatePanel(owned: Ownership): HTMLElement {
   return panel("The certificate your server presents", "Public logs show which certificates were issued, not which one you use. This connects to your website, reads the certificate and closes the connection. It doesn't work for sites behind Cloudflare.",
     "Read the certificate", async (show) => {
       const { findings, requests } = await runStep("tls", owned);
-      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), findings.length === 0 ? el("p", {}, "This domain has no website address, so there's no certificate to read.") : "", requestList(requests, "Requests for this check"));
+      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), findings.length === 0 ? el("p", {}, "This domain has no website address, so there's no certificate to read.") : "", requestList(requests, true));
     });
 }

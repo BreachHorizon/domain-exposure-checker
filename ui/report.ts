@@ -37,20 +37,22 @@ function group(report: Report, status: Status): HTMLElement | null {
   );
 }
 
-export function requestList(requests: RequestLog, label = "Every request we made"): HTMLElement {
+/** In the report, this is a section of its own. In an owner check, it belongs to that check. */
+export function requestList(requests: RequestLog, inCheck = false): HTMLElement {
   const table = (headings: string[], rows: string[][]) =>
     el("div", { class: "table" }, el("table", {},
       el("thead", {}, el("tr", {}, ...headings.map((heading) => el("th", { scope: "col" }, heading)))),
       el("tbody", {}, ...rows.map((row) => el("tr", {}, ...row.map((cell) => el("td", {}, cell))))),
     ));
   const total = requests.dns.length + requests.direct.length + requests.services.filter(({ service }) => !service.startsWith("Cloudflare DNS")).length;
+  const label = `${inCheck ? "Requests for this check" : "Every request we made"} (${total})`, heading = inCheck ? "h4" : "h3";
   return el("details", { class: "requests" },
-    el("summary", {}, `${label} (${total})`),
-    el("h3", {}, "To the website itself"),
+    el("summary", {}, inCheck ? label : el("h2", {}, label)),
+    el(heading, {}, "To the website itself"),
     requests.direct.length === 0 ? el("p", {}, "None.") : table(["Request", "Result"], requests.direct.map(({ request, outcome }) => [request, outcome])),
-    el("h3", {}, "To other services"),
+    el(heading, {}, "To other services"),
     table(["Service", "What for", "Result"], requests.services.map(({ service, purpose, outcome }) => [service, purpose, outcome])),
-    el("h3", {}, "DNS lookups"),
+    el(heading, {}, "DNS lookups"),
     table(["Name", "Type", "Result"], requests.dns.map(({ name, type, outcome }) => [name, type, outcome])),
   );
 }

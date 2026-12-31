@@ -26,17 +26,14 @@ export class ApiError extends Error {
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  let reply: { error?: { code: string; message: string } };
-  try {
-    response = await fetch(path, {
-      ...(body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(90_000),
-    });
-    reply = await response.json();
-  } catch {
-    throw new ApiError("network", "We couldn't reach Breach Horizon. Check your connection and try again.");
-  }
+  const response = await fetch(path, {
+    ...(body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(90_000),
+  }).catch(() => null);
+  if (!response) throw new ApiError("network", "We couldn't reach Breach Horizon. Check your connection and try again.");
+  // When the service is overloaded or broken, the host answers with a page of its own.
+  const reply: { error?: { code: string; message: string } } | null = await response.json().catch(() => null);
+  if (!reply) throw new ApiError("down", "The check isn't available right now. Please try again later.");
   if (!response.ok || reply.error) throw new ApiError(reply.error?.code ?? "failed", reply.error?.message ?? "Something went wrong. Try again in a minute.");
   return reply as T;
 }
