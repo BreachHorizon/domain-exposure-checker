@@ -10,7 +10,7 @@ export const DAILY = {
   site: 3,
   /** Owner check steps from one visitor, whether or not their record is found. */
   attempts: 120,
-  /** Owner check steps across the whole service. */
+  /** Owner check steps across the whole service, counted once the record is found. */
   steps: 4000,
   /** Owner check steps for one domain, counted once its record is found. */
   owner: 60,

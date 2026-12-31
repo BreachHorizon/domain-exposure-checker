@@ -22,7 +22,7 @@ async function report(data: FakeDns, routes: Record<string, Route>, options: { d
   let opened = 0;
   const openSite = async () => {
     opened += 1;
-    return direct ? new SiteClient({ fetcher, dns, zone: "example.com", userAgent: "BreachHorizon/test", limit: SITE_LIMIT }) : "Paused.";
+    return direct ? new SiteClient({ fetcher, dns, optedOut: async () => "no", zone: "example.com", userAgent: "BreachHorizon/test", limit: SITE_LIMIT }) : "Paused.";
   };
   const result = await runReport({ domain, zone: "example.com" }, { dns, openSite, ct: new CtClient({ fetcher, apiKey: undefined, limit: CT_LIMIT }), now: NOW });
   return { result, asked, opened, sent: fetcher.sent.map(({ url }) => url) };
@@ -195,6 +195,23 @@ describe("a whole report", () => {
     const zone = { ...goodZone(), "intranet.example.com": { A: ["192.168.1.10"] } };
     const { sent } = await report({ zone }, { ...goodRoutes(), "https://example.com/": redirect("https://intranet.example.com/admin") });
     assert.ok(!sent.some((url) => url.includes("intranet")));
+  });
+
+  it("judges a redirect that leads nowhere by the response that sent it", async () => {
+    const answer = redirect("https://gone.example.com/");
+    answer.headers.set("strict-transport-security", "max-age=31536000");
+    const { result, sent } = await report({ zone: goodZone() }, { ...goodRoutes(), "https://example.com/": answer, "https://example.com/.well-known/security.txt": new Response("", { status: 404 }) });
+    const found = statuses(result);
+    assert.deepEqual([found.https, found.hsts, found["browser-protections"], found["security-txt"]], ["action", "healthy", "unknown", "optional"]);
+    assert.ok(!sent.some((url) => url.includes("gone.example.com")));
+  });
+
+  it("shows a manageable amount of evidence, however many records there are", async () => {
+    const zone = goodZone();
+    zone["example.com"] = { ...zone["example.com"], MX: Array.from({ length: 300 }, (_, i) => `${i} mx${i}.example.com`) };
+    const { result } = await report({ zone }, goodRoutes());
+    const evidence = result.findings.find(({ id }) => id === "mail-servers")?.evidence ?? [];
+    assert.deepEqual([evidence.length, evidence.at(-1)], [21, { label: "Not listed", value: "280 more" }]);
   });
 
   it("sends no direct requests when they're switched off", async () => {

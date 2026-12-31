@@ -1,5 +1,5 @@
 import { answered, texts, type DnsClient } from "../dns/client.ts";
-import { finding, type CheckResult, type Finding, type MailProvider } from "../types.ts";
+import { finding, quote, type CheckResult, type Finding, type MailProvider } from "../types.ts";
 
 /** RFC 7208 section 4.6.4: evaluation may cause at most 10 DNS lookups. */
 const LOOKUP_LIMIT = 10;
@@ -209,7 +209,7 @@ export function checkSpf(domain: string, spf: SpfResult, mail: MailProvider, sub
       const { term, at } = spf.problem;
       return finding({
         ...base, status: "action", title: "The SPF record contains a mistake", why, caution,
-        observed: `Receivers can't read the term "${term}"${at === domain ? "" : ` in the record at ${at}`}, so the whole record counts as an error.`,
+        observed: `Receivers can't read the term ${quote(term)}${at === domain ? "" : ` in the record at ${at}`}, so the whole record counts as an error.`,
         fix: at === domain ? ["Correct or remove that term. Look for a stray space after a colon."] : [`Tell whoever runs ${at}, or remove it from your record if you no longer use it.`],
       });
     }
@@ -231,7 +231,7 @@ export function checkSpf(domain: string, spf: SpfResult, mail: MailProvider, sub
   if (spf.all === "+") {
     return finding({
       ...base, status: "action", title: "The SPF record lets anyone send as you", why, caution,
-      observed: spf.through === null ? `It ends in "+all", which approves every server on the internet.` : `The part "${spf.through}" approves every server on the internet.`,
+      observed: spf.through === null ? `It ends in "+all", which approves every server on the internet.` : `The part ${quote(spf.through)} approves every server on the internet.`,
       fix: spf.through === null ? [`Change the ending to "~all" or "-all" once your real senders are listed.`] : ["Remove that part, or replace it with the correct value from your provider."],
     });
   }

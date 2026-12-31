@@ -220,9 +220,7 @@ async function contactSite(
     if (siteHost === null) return nothing;
     const homepage = await fetchHomepage(site, siteHost, target.zone);
     const web: WebState = { kind: "requested", homepage };
-    if (homepage.kind === "not-sent" || homepage.kind === "failed" || homepage.kind === "dead-end") {
-      return { web, securityTxt: { kind: "not-sent", reason: "the homepage didn't answer", certain: false } };
-    }
+    if (!("headers" in homepage)) return { web, securityTxt: { kind: "not-sent", reason: "we couldn't open the homepage", certain: false } };
     return { web, securityTxt: await readFile(site, new URL(`https://${homepage.host}/.well-known/security.txt`), 1) };
   };
   const [web, policy] = await Promise.all([readWeb(), readPolicy()]);

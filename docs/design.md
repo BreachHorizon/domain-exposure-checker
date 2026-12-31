@@ -25,12 +25,17 @@ A free Worker may send 50 outside requests per visitor request. A report stops a
 
 - HTTPS on its normal port, GET only, without cookies or credentials.
 - The host is the registrable domain or a name under it.
+- The host hasn't opted out. This is looked up for every name, not only the one that was entered. If the lookup fails, nothing is sent.
 - All of the host's IPv4 and IPv6 addresses are public. If one of the two lookups failed, nothing is sent.
 - The request budget isn't used up.
 
 **DNS rebinding.** A name could change its address between our lookup and Cloudflare's. Two things cover that gap. The Worker has no private network behind it, and Cloudflare's network refuses private addresses when it connects. The `global_fetch_strictly_public` flag also makes a request to our own zone come in through the front door, like any visitor's, so a check can't get around its security settings.
 
 The live certificate check goes one step further. It connects to the address that was just checked, not to the name.
+
+## Text from the checked domain
+
+DNS records, headers and certificates can hold anything. The page only inserts them as text, never as HTML or as links. The API also spells out invisible characters, such as `<U+202E>`, which reverses the reading direction. Very long values are cut, and so are long lists of records.
 
 ## Proving ownership
 
@@ -57,7 +62,7 @@ Owner only, and DNS only. If an alias leads to a name that doesn't exist, it's r
 
 Counters live in Durable Objects. They're named by a keyed hash that changes daily and delete themselves after about 25 hours. They never hold an IP address or a domain. The numbers are in `src/guard/limits.ts`, and the public pages take theirs from the same place.
 
-An owner check only counts against a domain once its record has been found, so nobody else can use up the owner's allowance.
+An owner check counts against the domain and the service only once its record has been found. Until then it only counts against the visitor, so nobody can use up the owner's allowance or everyone's.
 
 ## Rules worth knowing
 
@@ -76,3 +81,4 @@ Change `RULES_VERSION` in `src/engine/run.ts` whenever a rule changes.
 - Direct requests come from Cloudflare's network. Some sites block those, or show a bot page instead.
 - Large certificate search results can go over the free plan's CPU limit.
 - The live certificate check only uses IPv4.
+- The daily limit for the whole service keeps costs down. Someone with many addresses who also passes the bot check could use it up for the day.

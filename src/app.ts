@@ -6,7 +6,7 @@ import { DnsClient, type DnsTransport } from "./engine/dns/client.ts";
 import { includesFresh } from "./engine/checks/web.ts";
 import { checkServed, NAMES_PER_REVIEW, reviewNames, takeInventory } from "./engine/owner.ts";
 import { CT_LIMIT, DNS_LIMIT, DomainNotFound, requestLog, ResolverUnavailable, RULES_VERSION, runReport, SITE_LIMIT, type Target } from "./engine/run.ts";
-import { SiteClient, withinZone, type Fetcher } from "./engine/site.ts";
+import { SiteClient, withinZone, type Fetcher, type OptOutCheck } from "./engine/site.ts";
 import type { Dial } from "./engine/tls.ts";
 import type { DirectRequest, Finding } from "./engine/types.ts";
 import { readText } from "./engine/body.ts";
@@ -57,7 +57,19 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex",
 };
-const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: HEADERS });
+const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body, readable), { status, headers: HEADERS });
+
+const LONGEST_TEXT = 2000;
+
+/**
+ * Some of the text in a report comes from the checked domain. Invisible characters are spelled out,
+ * because they can reverse or disguise what's shown. They're also a common mistake in DNS records.
+ */
+function readable(_key: string, value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const text = value.length > LONGEST_TEXT ? `${value.slice(0, LONGEST_TEXT)}… (${value.length - LONGEST_TEXT} more characters)` : value;
+  return text.replace(/(?! )[\p{C}\p{Z}]/gu, (character) => `<U+${character.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}>`);
+}
 
 export async function handle(request: Request, app: App): Promise<Response> {
   try {
@@ -95,13 +107,14 @@ async function check(request: Request, app: App): Promise<unknown> {
 
   const now = app.now();
   const dns = new DnsClient(app.dnsTransport, { limit: DNS_LIMIT });
-  const permission = await optedOut(target, app.optOuts, dns);
+  const optOut = optOutCheck(app, target, dns);
+  const permission = await optOut(target.domain);
   if (permission === "yes") throw new Refusal(403, "opted-out", "The owner of this domain has asked us not to check it.");
   const openSite = async (): Promise<SiteClient | string> => {
     if (app.mode !== "on") return "Direct requests are paused right now, so we didn't contact the site.";
     if (permission !== "no") return "We couldn't look up whether the owner has opted out, so we didn't contact the site. Try again in a few minutes.";
     if (!(await limits.take("site", target.zone))) return "We limit how often we contact each site, so this report only uses public records. Try again tomorrow.";
-    return new SiteClient({ fetcher: app.fetcher, dns, zone: target.zone, limit: SITE_LIMIT, userAgent: userAgent(request, app) });
+    return new SiteClient({ fetcher: app.fetcher, dns, optedOut: optOut, zone: target.zone, limit: SITE_LIMIT, userAgent: userAgent(request, app) });
   };
   try {
     const report = await runReport(target, { dns, openSite, ct: certificates(app, CT_LIMIT), now });
@@ -133,21 +146,22 @@ async function ownerStep(request: Request, app: App): Promise<unknown> {
   const run = own(STEPS, body.step);
   if (!run) throw new Refusal(400, "step", "That isn't one of the owner checks.");
   if (!(await limits.take("attempts", visitor))) throw new Refusal(429, "limit", "You've reached today's limit. Come back tomorrow.");
-  if (!(await limits.take("steps", "all"))) throw new Refusal(429, "busy", "We've reached today's limit for all visitors. Come back tomorrow.");
 
   const dns = new DnsClient(app.dnsTransport, { limit: NAMES_PER_REVIEW + 8 });
   const published = await recordPublished(domain, expected, dns);
   if (published === "unknown") throw new Refusal(503, "resolver", "The DNS lookup for your record didn't get an answer. Try again in a minute.");
   if (published === "no") throw new Refusal(403, "record", "We can't see the TXT record yet. New records usually appear within minutes, but some take an hour.");
-  const permission = await optedOut(target, app.optOuts, dns);
+  const optOut = optOutCheck(app, target, dns);
+  const permission = await optOut(domain);
   if (permission === "yes") throw new Refusal(403, "opted-out", "This domain has opted out of checks. Remove the opt-out record first.");
   if (permission === "unknown") throw new Refusal(503, "resolver", "We couldn't look up whether this domain has opted out. Try again in a minute.");
-  // Counted only now, so someone without the record can't use up the owner's allowance.
+  // Counted only now, so someone without the record can't use up the owner's allowance, or everyone's.
   if (!(await limits.take("owner", target.zone))) throw new Refusal(429, "limit", "You've reached today's limit for owner checks on this domain. Come back tomorrow.");
+  if (!(await limits.take("steps", "all"))) throw new Refusal(429, "busy", "We've reached today's limit for all visitors. Come back tomorrow.");
 
   const ct = certificates(app, OWNER_CT_LIMIT);
   const direct: DirectRequest[] = [];
-  const result = await run({ app, body, target, dns, ct, now, direct });
+  const result = await run({ app, body, target, dns, optedOut: optOut, ct, now, direct });
   return { step: body.step, ...result, requests: requestLog(dns, ct, direct) };
 }
 
@@ -156,6 +170,7 @@ interface Step {
   body: Record<string, unknown>;
   target: Target;
   dns: DnsClient;
+  optedOut: OptOutCheck;
   ct: CtClient;
   now: number;
   direct: DirectRequest[];
@@ -186,10 +201,10 @@ const STEPS: Record<string, (step: Step) => Promise<Record<string, unknown>>> = 
     return { findings: result.kind === "finding" ? [result.finding] : [] };
   },
 
-  async tls({ app, target, dns, ct, now, direct }) {
+  async tls({ app, target, dns, optedOut, ct, now, direct }) {
     if (app.mode !== "on") throw new Refusal(503, "site-off", "Direct requests are paused right now, so the live certificate check is off.");
-    const hosts = [target.domain, `www.${target.domain}`];
-    const results = await Promise.all(hosts.map(async (host) => checkServed(host, dns, app.dial, await ct.forHost(host, includesFresh(host, now)), now, direct)));
+    const results = await Promise.all([target.domain, `www.${target.domain}`].map((host) =>
+      checkServed(host, { dns, optedOut, dial: app.dial, logged: () => ct.forHost(host, includesFresh(host, now)), now, log: direct })));
     return { findings: results.filter((result): result is Finding => result !== null) };
   },
 };
@@ -243,6 +258,9 @@ async function spend(limits: Limits, visitor: string): Promise<void> {
 /** Deployed, it names the page that explains these requests. A local copy has no public page to name. */
 const userAgent = (request: Request, app: App): string =>
   app.development ? "BreachHorizon/0.1 (local development)" : `BreachHorizon/0.1 (+${new URL(request.url).origin}/scanner)`;
+
+/** Asked again for every name we're about to contact, because a single name can opt out on its own. */
+const optOutCheck = (app: App, { zone }: Target, dns: DnsClient): OptOutCheck => (host) => optedOut({ domain: host, zone }, app.optOuts, dns);
 
 const certificates = (app: App, limit: number): CtClient => new CtClient({ fetcher: app.fetcher, apiKey: app.ctKey, limit });
 

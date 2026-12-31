@@ -93,7 +93,7 @@ describe("the certificate a server presents", () => {
     }
     const log: DirectRequest[] = [];
     const dns = client({ "example.com": { A: [options.address ?? PUBLIC] } });
-    const finding = await checkServed("example.com", dns, dial, options.logged ?? { ok: false, reason: "off" }, NOW, log);
+    const finding = await checkServed("example.com", { dns, optedOut: async () => "no", dial, logged: async () => options.logged ?? { ok: false, reason: "off" }, now: NOW, log });
     return { finding, log, dialed };
   }
   const certificate = (from: number, to: number, more: { names?: string[]; issuer?: string } = {}) =>

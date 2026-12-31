@@ -28,6 +28,8 @@ export function checkHttps(web: WebState): CheckResult {
   switch (homepage.kind) {
     case "not-sent":
       return finding({ ...base, status: "unknown", title: "HTTPS wasn't checked", observed: `We didn't send the request because ${homepage.reason}.` });
+    case "not-followed":
+      return finding({ ...base, status: "unknown", title: "HTTPS was only partly checked", observed: `${homepage.host} redirects to ${homepage.to}. We didn't follow because ${homepage.reason}.` });
     case "dead-end":
       return finding({
         ...base, status: "action", title: "The website redirects to an address that doesn't work",
@@ -139,7 +141,7 @@ export function checkCertificate(host: string | null, ct: CtResult | null, now: 
 function pageHeaders(web: WebState): { headers: Headers; host: string; page: boolean } | null {
   if (web.kind !== "requested") return null;
   const { homepage } = web;
-  if (homepage.kind === "not-sent" || homepage.kind === "failed" || homepage.kind === "dead-end") return null;
+  if (!("headers" in homepage)) return null;
   const html = /html/i.test(homepage.headers.get("content-type") ?? "");
   const page = homepage.kind === "page" && homepage.status >= 200 && homepage.status < 300 && html && homepage.headers.get("cf-mitigated") === null;
   return { headers: homepage.headers, host: homepage.host, page };

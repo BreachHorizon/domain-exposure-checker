@@ -10,9 +10,20 @@ export type SiteResult =
   | { kind: "refused"; reason: string; certain: boolean }
   | { kind: "failed"; reason: string; tls: "certificate" | "handshake" | null };
 
+/** Has the owner of this name asked us to stay away? "unknown" means the lookup failed. */
+export type OptOutCheck = (host: string) => Promise<"yes" | "no" | "unknown">;
+
+/** Why we have to leave a name alone, or null when we may contact it. */
+export async function reasonToStayAway(host: string, optedOut: OptOutCheck): Promise<string | null> {
+  const answer = await optedOut(host);
+  if (answer === "no") return null;
+  return answer === "yes" ? `${host} has opted out of our checks` : `we couldn't look up whether ${host} has opted out`;
+}
+
 export interface SiteOptions {
   fetcher: Fetcher;
   dns: DnsClient;
+  optedOut: OptOutCheck;
   userAgent: string;
   /** Requests never leave this registrable domain. */
   zone: string;
@@ -49,19 +60,20 @@ export class SiteClient {
   }
 
   async get(url: URL, accept: string): Promise<SiteResult> {
-    const { fetcher, dns, zone, userAgent, timeoutMs = 7000 } = this.options;
+    const { fetcher, dns, optedOut, zone, userAgent, timeoutMs = 7000 } = this.options;
     const refuse = (reason: string, certain = false): SiteResult => ({ kind: "refused", reason, certain });
     if (url.protocol !== "https:" || url.port !== "") return refuse("we only request HTTPS on its normal port");
     if (!withinZone(url.hostname, zone)) return refuse("it's on another domain");
-    if (this.remaining <= 0) return refuse("the request limit was reached");
 
-    // Every hop is resolved and checked first. Cloudflare's network also refuses private addresses
+    // Every hop is looked up and checked first. Cloudflare's network also refuses private addresses
     // when it connects, which covers a name that changes its answer in between.
-    const { addresses, complete } = await addressesOf(dns, url.hostname);
+    const [away, { addresses, complete }] = await Promise.all([reasonToStayAway(url.hostname, optedOut), addressesOf(dns, url.hostname)]);
+    if (away !== null) return refuse(away);
     if (addresses.some((address) => !address.public)) return refuse("it points to a private address", true);
     if (!complete) return refuse("its address couldn't be looked up");
     if (addresses.length === 0) return refuse("it has no address", true);
-
+    // Checked last, because another request may have gone out during the lookups.
+    if (this.remaining <= 0) return refuse("the request limit was reached");
     this.remaining -= 1;
     const target = new URL(url);
     target.username = "";
@@ -103,8 +115,8 @@ export type Homepage =
   | { kind: "page"; host: string; status: number; headers: Headers }
   | { kind: "elsewhere"; host: string; to: string; headers: Headers }
   | { kind: "insecure"; host: string; to: string; headers: Headers }
-  /** It redirects within the domain, to a name nobody can reach. */
-  | { kind: "dead-end"; host: string; to: string; reason: string }
+  /** It redirects within the domain, to a name nobody can reach (dead-end) or one we left alone (not-followed). */
+  | { kind: "dead-end" | "not-followed"; host: string; to: string; reason: string; headers: Headers }
   | { kind: "failed"; host: string; reason: string; tls: "certificate" | "handshake" | null }
   | { kind: "not-sent"; reason: string };
 
@@ -113,12 +125,12 @@ const REDIRECTS_FOLLOWED = 2;
 /** Requests the homepage the way a browser would, following at most two redirects within the domain. */
 export async function fetchHomepage(site: SiteClient, host: string, zone: string): Promise<Homepage> {
   let url = new URL(`https://${host}/`);
-  let from = host;
+  let previous: { host: string; headers: Headers } | null = null;
   for (let hop = 0; ; hop += 1) {
     const result = await site.get(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
     if (result.kind === "refused") {
       const { reason, certain } = result;
-      return certain && hop > 0 ? { kind: "dead-end", host: from, to: url.hostname, reason } : { kind: "not-sent", reason };
+      return previous === null ? { kind: "not-sent", reason } : { kind: certain ? "dead-end" : "not-followed", to: url.hostname, reason, ...previous };
     }
     if (result.kind === "failed") return { kind: "failed", host: url.hostname, reason: result.reason, tls: result.tls };
     const { response } = result;
@@ -138,7 +150,7 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     if (hop === REDIRECTS_FOLLOWED || next.protocol !== "https:" || next.port !== "") {
       return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
     }
-    from = url.hostname;
+    previous = { host: url.hostname, headers: response.headers };
     url = next;
   }
 }

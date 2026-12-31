@@ -1,5 +1,5 @@
 import { answered, texts, type DnsClient } from "../dns/client.ts";
-import { finding, type CheckResult, type Finding, type MailProvider } from "../types.ts";
+import { finding, quote, type CheckResult, type Finding, type MailProvider } from "../types.ts";
 
 /** DMARC as defined by RFC 9989 (May 2026), which replaced RFC 7489. */
 
@@ -188,7 +188,7 @@ export function checkDmarc(
   if (policy.fault !== null) {
     return finding({
       ...base, status: "action", title: policy.fault === "" ? "The DMARC record sets no policy" : "The DMARC policy is misspelled", why, caution,
-      observed: `${policy.fault === "" ? "It has no p tag" : `It says "${policy.fault}", which isn't a policy`}, so receivers ${silent ? "ignore the whole record" : "only monitor and don't stop forged mail"}.${source}`,
+      observed: `${policy.fault === "" ? "It has no p tag" : `It says ${quote(policy.fault)}, which isn't a policy`}, so receivers ${silent ? "ignore the whole record" : "only monitor and don't stop forged mail"}.${source}`,
       fix: ["Use none, quarantine or reject. If you aren't sure that all your real senders pass, start with none.", ...(silent ? ["Add a rua address so you receive reports."] : [])],
     });
   }

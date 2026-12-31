@@ -10,9 +10,10 @@ const ZONE: ZoneData = {
   "example.com": { A: [PUBLIC] }, "www.example.com": { A: [PUBLIC] }, "a.example.com": { A: [PUBLIC] },
   "internal.example.com": { A: ["10.0.0.5"] }, "mixed.example.com": { A: [PUBLIC, "169.254.169.254"] }, "local6.example.com": { AAAA: ["fc00::1"] },
 };
-function visit(routes: Record<string, Route>, limit = 5) {
+function visit(routes: Record<string, Route>, limit = 5, optOuts: string[] = []) {
   const fetcher = fakeFetch(routes);
-  const site = new SiteClient({ fetcher, dns: client(ZONE), userAgent: "BreachHorizon/test", zone: "example.com", limit });
+  const optedOut = async (host: string) => (optOuts.includes(host) ? "yes" : "no");
+  const site = new SiteClient({ fetcher, dns: client(ZONE), optedOut, userAgent: "BreachHorizon/test", zone: "example.com", limit });
   return { fetcher, site };
 }
 
@@ -48,6 +49,21 @@ describe("requests to the site being checked", () => {
     assert.equal(fetcher.sent.length, 2);
   });
 
+  it("stops at the limit even when several requests are waiting for DNS", async () => {
+    const { fetcher, site } = visit({ "https://example.com/": html(), "https://www.example.com/": html(), "https://a.example.com/": html() }, 2);
+    const results = await Promise.all(["example.com", "www.example.com", "a.example.com"].map((host) => site.get(new URL(`https://${host}/`), "*/*")));
+    assert.deepEqual(results.map(({ kind }) => kind).sort(), ["refused", "response", "response"]);
+    assert.equal(fetcher.sent.length, 2);
+  });
+
+  it("leaves a name alone when it has opted out, even when a redirect leads there", async () => {
+    const { fetcher, site } = visit({ "https://example.com/": redirect("https://www.example.com/") }, 5, ["www.example.com"]);
+    const homepage = await fetchHomepage(site, "example.com", "example.com");
+    assert.equal(homepage.kind, "not-followed");
+    assert.match(found(checkHttps({ kind: "requested", homepage })).observed, /example\.com redirects to www\.example\.com\. We didn't follow because www\.example\.com has opted out/);
+    assert.deepEqual(fetcher.sent.map(({ url }) => url), ["https://example.com/"]);
+  });
+
   it("follows two redirects at most, and only within the domain", async () => {
     const { fetcher, site } = visit({
       "https://example.com/": redirect("https://www.example.com/"), "https://www.example.com/": redirect("/en"), "https://www.example.com/en": redirect("/en/home"),
@@ -68,7 +84,7 @@ describe("requests to the site being checked", () => {
   it("refuses when only half of the address lookup worked", async () => {
     const fetcher = fakeFetch({ "https://example.com/": html() });
     const dns = client({ zone: { "example.com": { A: [PUBLIC] } }, failures: { "example.com AAAA": "servfail" } });
-    const site = new SiteClient({ fetcher, dns, userAgent: "BreachHorizon/test", zone: "example.com", limit: 5 });
+    const site = new SiteClient({ fetcher, dns, optedOut: async () => "no", userAgent: "BreachHorizon/test", zone: "example.com", limit: 5 });
     assert.deepEqual(await site.get(new URL("https://example.com/"), "*/*"), { kind: "refused", reason: "its address couldn't be looked up", certain: false });
     assert.equal(fetcher.sent.length, 0);
   });
@@ -104,7 +120,8 @@ describe("website checks", () => {
       [{ kind: "requested", homepage: { kind: "failed", host: "example.com", reason: "the certificate couldn't be verified", tls: "certificate" } }, "action"],
       [{ kind: "requested", homepage: { kind: "failed", host: "example.com", reason: "the connection timed out", tls: null } }, "unknown"],
       [{ kind: "requested", homepage: { kind: "not-sent", reason: "it points to a private address" } }, "unknown"],
-      [{ kind: "requested", homepage: { kind: "dead-end", host: "example.com", to: "gone.example.com", reason: "it has no address" } }, "action"],
+      [{ kind: "requested", homepage: { kind: "dead-end", host: "example.com", to: "gone.example.com", reason: "it has no address", headers } }, "action"],
+      [{ kind: "requested", homepage: { kind: "not-followed", host: "example.com", to: "www.example.com", reason: "its address couldn't be looked up", headers } }, "unknown"],
       [{ kind: "withheld", reason: "paused" }, "unknown"], [{ kind: "none" }, "skipped"],
     ];
     for (const [web, expected] of homepages) assert.equal(statusOf(checkHttps(web)), expected, JSON.stringify(web));

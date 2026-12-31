@@ -44,6 +44,16 @@ describe("copied text", () => {
     };
     assert.ok(findingText(item, "example.com").includes("- TXT: `a'b # Heading [link](https://evil.test)`"));
   });
+
+  it("keeps record text in a sentence from becoming a link, an image or markup", () => {
+    const item: Finding = {
+      id: "x", area: "dns", status: "unknown", title: "Title", evidence: [], limits: "Limits.",
+      observed: 'It says "![x](https://evil.test/a.png) [y][z] <img src=x> <U+000A>".', fix: ["Tell whoever runs [x](https://evil.test)."],
+    };
+    const text = findingText(item, "example.com");
+    assert.ok(text.includes('It says "![x] (https://evil.test/a.png) [y] [z] < img src=x> <U+000A>".'), text);
+    assert.ok(text.includes("1. Tell whoever runs [x] (https://evil.test)."), text);
+  });
 });
 
 describe("the sample report", () => {

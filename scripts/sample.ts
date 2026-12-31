@@ -3,6 +3,7 @@ import { DnsClient } from "../src/engine/dns/client.ts";
 import { CT_LIMIT, DNS_LIMIT, runReport, SITE_LIMIT } from "../src/engine/run.ts";
 import { SiteClient } from "../src/engine/site.ts";
 import type { Report } from "../src/engine/types.ts";
+import { optedOut } from "../src/guard/ownership.ts";
 import { fakeDns } from "../test/support/dns.ts";
 import { CT } from "../test/support/sites.ts";
 import { DAY, fakeFetch, html, issuance, NOW, onePage, PUBLIC, redirect } from "../test/support/world.ts";
@@ -31,7 +32,7 @@ export async function sampleReport(): Promise<Report> {
     [`https://www.${domain}/.well-known/security.txt`]: new Response("Not found", { status: 404 }),
     [CT]: onePage([issuance(1, [domain, `www.${domain}`], NOW - 81 * DAY, NOW + 9 * DAY), ...names.map((name, i) => issuance(i + 2, [name], NOW - 30 * DAY, NOW + 60 * DAY))]),
   });
-  const openSite = async () => new SiteClient({ fetcher, dns, zone: domain, userAgent: "sample", limit: SITE_LIMIT });
+  const openSite = async () => new SiteClient({ fetcher, dns, optedOut: (host) => optedOut({ domain: host, zone: domain }, [], dns), zone: domain, userAgent: "sample", limit: SITE_LIMIT });
   const report = await runReport({ domain, zone: domain }, { dns, openSite, ct: new CtClient({ fetcher, apiKey: undefined, limit: CT_LIMIT }), now: NOW });
   // The engine only accepts public addresses. The page shows one that's reserved for examples.
   return JSON.parse(JSON.stringify(report).replaceAll(PUBLIC, "203.0.113.10")) as Report;

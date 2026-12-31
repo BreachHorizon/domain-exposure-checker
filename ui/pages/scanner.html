@@ -13,7 +13,7 @@ class: article
 <ul>
   <li><code>/</code>, following up to two redirects within your domain</li>
   <li><code>/.well-known/security.txt</code>, following one redirect within your domain</li>
-  <li><code>/.well-known/mta-sts.txt</code> on your <code>mta-sts</code> name, only if your DNS announces it.</li>
+  <li><code>/.well-known/mta-sts.txt</code> on your <code>mta-sts</code> name, only if your DNS announces it</li>
 </ul>
 <p>We contact a site for at most {{site-reports}} reports a day, no matter how many people ask. Later reports that day use public records only.</p>
 <p>If you've verified the domain yourself, the live certificate check also opens a TLS connection to your site and closes it as soon as the certificate arrives.</p>
@@ -29,5 +29,6 @@ class: article
   <div><dt>Value</dt><dd><code>opt-out</code></dd></div>
 </dl>
 <p>We look for it before every report. While it's there, we don't contact your site or run any other check on it. If we can't tell, we don't contact your site either.</p>
+<p>To keep us away from a single name, such as <code>shop.yourdomain.com</code>, add the record at <code>_breach-horizon.shop.yourdomain.com</code>. We look for it before we contact any name, even when a redirect leads there. A report on the main domain can still include public records about that name.</p>
 <p>You can also block the User-Agent above. That stops the web requests, but not lookups of your public records.</p>
 <p class="fine">This is a preview. A contact address for questions and complaints will be added here before launch.</p>

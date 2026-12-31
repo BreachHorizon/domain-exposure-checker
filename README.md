@@ -24,7 +24,7 @@ One report sends the checked domain at most five ordinary HTTPS requests: the ho
 
 It never scans ports, guesses file names, logs in, connects to mail servers or tests for vulnerabilities.
 
-**To opt out**, publish the TXT record `_breach-horizon.yourdomain.com` with the value `opt-out`. It covers the domain and everything under it.
+**To opt out**, publish the TXT record `_breach-horizon.yourdomain.com` with the value `opt-out`. It covers the domain and everything under it. A single name, such as `www`, can also opt out on its own.
 
 ## Run it locally
 

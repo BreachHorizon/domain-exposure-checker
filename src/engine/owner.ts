@@ -1,9 +1,9 @@
 import { X509Certificate } from "node:crypto";
-import { addressesOf, onCloudflare } from "./address.ts";
+import { addressesOf, hasNoAddress, onCloudflare } from "./address.ts";
 import { day, daysLeft, longestLasting, renewalWindow } from "./checks/web.ts";
 import { covers, NO_NAMES, type CtClient, type CtResult } from "./ct.ts";
 import type { DnsClient } from "./dns/client.ts";
-import { withinZone } from "./site.ts";
+import { reasonToStayAway, withinZone, type OptOutCheck } from "./site.ts";
 import { readPresented, TlsError, type Dial, type Presented } from "./tls.ts";
 import { list, plural, type DirectRequest, type Finding, type Inventory, type NameReview } from "./types.ts";
 
@@ -146,10 +146,18 @@ export function certificateFacts(der: Uint8Array): CertificateFacts | null {
   }
 }
 
+export interface ServedInputs {
+  dns: DnsClient;
+  optedOut: OptOutCheck;
+  dial: Dial;
+  /** The log search has a small allowance, so it's only called once there's a certificate to compare with. */
+  logged: () => Promise<CtResult>;
+  now: number;
+  log: DirectRequest[];
+}
+
 /** Reads the certificate a host serves right now, and compares it with what the public logs hold. */
-export async function checkServed(
-  host: string, dns: DnsClient, dial: Dial, logged: CtResult, now: number, log: DirectRequest[],
-): Promise<Finding | null> {
+export async function checkServed(host: string, { dns, optedOut, dial, logged, now, log }: ServedInputs): Promise<Finding | null> {
   const base: Omit<Finding, "title" | "status" | "observed"> = {
     id: `served-certificate:${host}`,
     area: "https",
@@ -160,10 +168,12 @@ export async function checkServed(
   };
   const unknown = (observed: string): Finding => ({ ...base, status: "unknown", title: `We couldn't read the certificate at ${host}`, observed });
 
-  const { addresses, complete } = await addressesOf(dns, host);
+  const [away, found] = await Promise.all([reasonToStayAway(host, optedOut), addressesOf(dns, host)]);
+  if (hasNoAddress(found)) return null;
+  if (away !== null) return unknown(`We didn't connect because ${away}.`);
+  const { addresses, complete } = found;
   if (addresses.some((address) => !address.public)) return unknown("It points to a private address, so we didn't connect.");
   if (!complete) return unknown("Its address couldn't be looked up.");
-  if (addresses.length === 0) return null;
   const target = addresses.find((address) => address.bytes.length === 4);
   if (!target) return unknown("It only has an IPv6 address, which this check doesn't support yet.");
   if (onCloudflare(target.bytes)) return unknown("It's behind Cloudflare, whose network doesn't accept raw connections from this tool. Look at the certificate in your browser instead.");
@@ -183,7 +193,8 @@ export async function checkServed(
   if (facts === null) return unknown("The server sent a certificate that couldn't be read.");
 
   const days = Math.floor((facts.notAfter - now) / 86_400_000);
-  const newer = logged.ok ? longestLasting(logged.issuances, host, now) : null;
+  const known = await logged();
+  const newer = known.ok ? longestLasting(known.issuances, host, now) : null;
   const renewed = newer !== null && newer.notAfter > facts.notAfter + 86_400_000;
   const evidence = [
     { label: "Issued by", value: facts.issuer },

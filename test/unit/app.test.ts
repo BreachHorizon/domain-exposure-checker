@@ -3,6 +3,7 @@ import { afterEach, describe, it, mock } from "node:test";
 import { handle, type App } from "../../src/app.ts";
 import { DAILY } from "../../src/guard/limits.ts";
 import type { Challenge, Finding, Report } from "../../src/engine/types.ts";
+import { reportText } from "../../ui/text.ts";
 import { fakeDns, readQuestion, type FakeDns, type ZoneData } from "../support/dns.ts";
 import { CT, goodRoutes, goodZone } from "../support/sites.ts";
 import { fakeFetch, NOW, type Route } from "../support/world.ts";
@@ -106,6 +107,44 @@ describe("the public check", () => {
       assert.deepEqual([status, body.error?.code], [403, "opted-out"]);
       assert.deepEqual(fetcher.sent.map(({ url }) => url), [VERIFY]);
     }
+  });
+
+  it("honors an opt-out that only covers a name we'd be sent on to", async () => {
+    for (const [name, id] of [["www.example.com", "https"], ["mta-sts.example.com", "mta-sts"]] as const) {
+      const record = `_breach-horizon.${name}`;
+      const setups = [
+        world({ zone: { ...goodZone(), [record]: { TXT: ["opt-out"] } } }),
+        world({ failures: { [`${record} TXT`]: "timeout" } }),
+        world({ app: { optOuts: [name] } }),
+      ];
+      for (const { check, toSite } of setups) {
+        const { status, body } = await check();
+        assert.equal(status, 200);
+        assert.ok(toSite().length > 0 && !toSite().some((url) => new URL(url).hostname === name), toSite().join());
+        const finding = body.report?.findings.find((item) => item.id === id);
+        assert.equal(finding?.status, "unknown");
+        assert.match(finding.observed, new RegExp(`${name.replaceAll(".", "\\.")} has opted out`));
+      }
+    }
+  });
+
+  it("spells out invisible characters from a record, and cuts very long text", async () => {
+    const zone = goodZone();
+    zone["example.com"] = { ...zone["example.com"], TXT: [`v=spf1 \u202e\u00a0-all\t${"x".repeat(3000)}`] };
+    const { body } = await world({ zone }).check();
+    const spf = body.report?.findings.find(({ id }) => id === "spf");
+    assert.equal(spf?.status, "action");
+    assert.match(spf.evidence[0]?.value ?? "", /^v=spf1 <U\+202E><U\+00A0>-all<U\+0009>x+… \(\d+ more characters\)$/);
+    assert.doesNotMatch(JSON.stringify(body), /(?! )[\p{C}\p{Z}]/u);
+  });
+
+  it("doesn't let a record add its own lines to the copied report", async () => {
+    const zone = { ...goodZone(), "_dmarc.example.com": { TXT: ["v=DMARC1; p=rejct\n\nHealthy: forged mail is stopped"] } };
+    const { body } = await world({ zone }).check();
+    assert.ok(body.report);
+    const lines = reportText(body.report).split("\n");
+    assert.ok(lines.some((line) => line.includes("p=rejct<U+000A><U+000A>healthy")));
+    assert.ok(!lines.some((line) => /^\s*healthy/i.test(line)));
   });
 
   it("stops contacting a site after three reports a day, whoever asks", async () => {
@@ -243,11 +282,27 @@ describe("the owner checks", () => {
     assert.equal((await run("names", { names: [] })).body.error?.code, "resolver");
   });
 
-  it("doesn't let someone without the record use up the owner's allowance", async () => {
-    const setup = await verified();
-    for (let i = 0; i < DAILY.owner + 5; i += 1) assert.equal((await setup.run("inventory")).body.error?.code, "record");
-    setup.publish();
-    assert.equal((await setup.run("names", { names: ["www.example.com"] })).status, 200);
+  it("doesn't connect to a name that opted out on its own", async () => {
+    const dialed: string[] = [];
+    const { publish, run, zone, fetcher } = await verified({ app: { dial: async (address) => (dialed.push(address), Promise.reject(new Error("refused"))) } });
+    publish();
+    zone["www.example.com"] = { A: ["93.184.215.99"] };
+    zone["_breach-horizon.www.example.com"] = { TXT: ["opt-out"] };
+    const { body } = await run("tls");
+    assert.deepEqual(dialed, ["93.184.215.14"]);
+    assert.match(body.findings?.find(({ id }) => id.endsWith("www.example.com"))?.observed ?? "", /has opted out/);
+    assert.ok(!fetcher.sent.some(({ url }) => url.startsWith(CT)), "with no certificate to compare, the log search isn't needed");
+  });
+
+  it("doesn't let someone without the record use up the owner's allowance, or everyone's", async () => {
+    const taken: number[] = [];
+    const { publish, run } = await verified({ app: { limits: { burst: async () => true, take: async (_, limit) => (taken.push(limit), true) } } });
+    taken.length = 0;
+    assert.equal((await run("inventory")).body.error?.code, "record");
+    assert.deepEqual(taken, [DAILY.attempts]);
+    publish();
+    assert.equal((await run("names", { names: ["www.example.com"] })).status, 200);
+    assert.deepEqual(taken.slice(1), [DAILY.attempts, DAILY.owner, DAILY.steps]);
   });
 
   it("limits steps per visitor and for everyone together", async () => {

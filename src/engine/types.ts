@@ -140,7 +140,15 @@ export interface NameReview {
   service: string | null;
 }
 
-export const finding = (value: Finding): CheckResult => ({ kind: "finding", finding: value });
+const MOST_EVIDENCE = 20;
+
+/** A domain can publish hundreds of records. The report shows enough of them to act on. */
+function shorten(evidence: Evidence[]): Evidence[] {
+  const rest = evidence.length - MOST_EVIDENCE;
+  return rest <= 0 ? evidence : [...evidence.slice(0, MOST_EVIDENCE), { label: "Not listed", value: `${rest} more` }];
+}
+
+export const finding = (value: Finding): CheckResult => ({ kind: "finding", finding: { ...value, evidence: shorten(value.evidence) } });
 export const optional = (item: OptionalItem): CheckResult => ({ kind: "optional", item });
 export const skipped = (check: SkippedCheck): CheckResult => ({ kind: "skipped", check });
 
@@ -149,5 +157,8 @@ export function list(items: string[]): string {
   if (items.length < 2) return items[0] ?? "";
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
+
+/** Part of a record inside a sentence, kept short enough to read. */
+export const quote = (text: string): string => `"${text.length > 60 ? `${text.slice(0, 60)}…` : text}"`;
 
 export const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;

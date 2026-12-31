@@ -30,15 +30,18 @@ export const nameCount = ({ footprint: { names } }: Pick<Report, "footprint">): 
 /** Evidence comes from the checked domain, so it's kept on one line inside code marks when pasted elsewhere. */
 const quoted = (value: string) => `\`${value.replace(/\s+/g, " ").replaceAll("`", "'")}\``;
 
+/** Record text can also be quoted in a sentence. This keeps it from becoming a link, an image or markup where it's pasted. */
+const inert = (text: string) => text.replace(/\](?=[[(:])/g, "] ").replace(/<(?=[a-z/!?])(?!U\+)/gi, "< ");
+
 export function findingText(item: Finding, domain: string): string {
   const { title, status, observed, why, fix, record, caution, verify, owner, limits, evidence, references } = item;
   return [
-    `${title} (${domain})`,
+    `${inert(title)} (${domain})`,
     `Status: ${LABELS[status]}`,
     "",
-    `What we saw: ${observed}`,
+    `What we saw: ${inert(observed)}`,
     why && `Why it matters: ${why}`,
-    ...(fix ? ["", "How to fix it:", ...fix.map((step, index) => `${index + 1}. ${step}`)] : []),
+    ...(fix ? ["", "How to fix it:", ...fix.map((step, index) => `${index + 1}. ${inert(step)}`)] : []),
     ...(record ? ["", "Record to publish:", `- Name: ${quoted(record.name)}`, `- Type: ${record.type}`, `- Value: ${quoted(record.value)}`] : []),
     caution && `\nWatch out: ${caution}`,
     ...(evidence.length > 0 ? ["", "Evidence:", ...evidence.map(({ label, value }) => `- ${label}: ${quoted(value)}`)] : []),
@@ -61,7 +64,7 @@ export function reportText(report: Report): string {
     headline(report),
     coverage(report),
     ...open.flatMap((item) => ["", "---", "", findingText(item, report.domain)]),
-    ...(unknown.length > 0 ? ["", "---", "", "Not enough evidence:", ...unknown.map(({ title, observed }) => `- ${title}. ${observed}`)] : []),
+    ...(unknown.length > 0 ? ["", "---", "", "Not enough evidence:", ...unknown.map(({ title, observed }) => `- ${inert(title)}. ${inert(observed)}`)] : []),
     "", "---", "",
     `Names in public certificates: ${nameCount(report)}. ${report.footprint.detail}`,
     "",
