@@ -82,7 +82,7 @@ describe("DNS messages", () => {
       0, 0, 0x81, 0x80, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 0, 0, target.length, ...target,
     ]);
     const record = decodeMessage(message).answers[0];
-    assert.equal(record?.data.type === "CNAME" && record.data.target, "<img\\032src=x>\\.\\010");
+    assert.equal(record?.data.type === "CNAME" && record.data.target, "\\060img\\032src\\061x\\062\\046\\010");
   });
 });
 

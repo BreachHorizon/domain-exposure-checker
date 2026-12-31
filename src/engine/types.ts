@@ -158,7 +158,10 @@ export function list(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-/** Part of a record inside a sentence, kept short enough to read. */
-export const quote = (text: string): string => `"${text.length > 60 ? `${text.slice(0, 60)}…` : text}"`;
+/**
+ * Text from a record inside a sentence. The page and the copied text both show it as code, so it can't
+ * pass for our own words, or become a link or an image where it's pasted.
+ */
+export const quote = (text: string): string => `\`${(text.length > 60 ? `${text.slice(0, 60)}…` : text).replaceAll("`", "'")}\``;
 
 export const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;

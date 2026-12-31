@@ -1,5 +1,6 @@
 import { addressesOf } from "./address.ts";
 import type { DnsClient } from "./dns/client.ts";
+import { plainName } from "./dns/wire.ts";
 import type { DirectRequest } from "./types.ts";
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
@@ -17,7 +18,8 @@ export type OptOutCheck = (host: string) => Promise<"yes" | "no" | "unknown">;
 export async function reasonToStayAway(host: string, optedOut: OptOutCheck): Promise<string | null> {
   const answer = await optedOut(host);
   if (answer === "no") return null;
-  return answer === "yes" ? `${host} has opted out of our checks` : `we couldn't look up whether ${host} has opted out`;
+  const name = plainName(host);
+  return answer === "yes" ? `${name} has opted out of our checks` : `we couldn't look up whether ${name} has opted out`;
 }
 
 export interface SiteOptions {
@@ -69,7 +71,9 @@ export class SiteClient {
     // when it connects, which covers a name that changes its answer in between.
     const [away, { addresses, complete }] = await Promise.all([reasonToStayAway(url.hostname, optedOut), addressesOf(dns, url.hostname)]);
     if (away !== null) return refuse(away);
-    if (addresses.some((address) => !address.public)) return refuse("it points to a private address", true);
+    const hidden = addresses.filter((address) => !address.public).length;
+    // With one public address, or half an answer, visitors may still get through.
+    if (hidden > 0) return refuse(hidden === addresses.length ? "it points to a private address" : "one of its addresses is private", complete && hidden === addresses.length);
     if (!complete) return refuse("its address couldn't be looked up");
     if (addresses.length === 0) return refuse("it has no address", true);
     // Checked last, because another request may have gone out during the lookups.
@@ -130,7 +134,7 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     const result = await site.get(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
     if (result.kind === "refused") {
       const { reason, certain } = result;
-      return previous === null ? { kind: "not-sent", reason } : { kind: certain ? "dead-end" : "not-followed", to: url.hostname, reason, ...previous };
+      return previous === null ? { kind: "not-sent", reason } : { kind: certain ? "dead-end" : "not-followed", ...previous, to: plainName(url.hostname), reason };
     }
     if (result.kind === "failed") return { kind: "failed", host: url.hostname, reason: result.reason, tls: result.tls };
     const { response } = result;
@@ -139,18 +143,14 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     if (response.status < 300 || response.status > 399 || location === null) {
       return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
     }
-    let next: URL;
-    try {
-      next = new URL(location, url);
-    } catch {
-      return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
-    }
-    if (next.protocol === "http:") return { kind: "insecure", host: url.hostname, to: next.hostname, headers: response.headers };
-    if (!withinZone(next.hostname, zone)) return { kind: "elsewhere", host: url.hostname, to: next.hostname, headers: response.headers };
-    if (hop === REDIRECTS_FOLLOWED || next.protocol !== "https:" || next.port !== "") {
-      return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
-    }
     previous = { host: url.hostname, headers: response.headers };
+    if (!URL.canParse(location, url)) return { kind: "not-followed", ...previous, to: "an address we can't read", reason: "it isn't valid" };
+    const next: URL = new URL(location, url);
+    const to = plainName(next.hostname);
+    if (next.protocol === "http:") return { kind: "insecure", ...previous, to };
+    if (next.protocol !== "https:") return { kind: "not-followed", ...previous, to: `a ${next.protocol} link`, reason: "it isn't a web address" };
+    if (!withinZone(next.hostname, zone)) return { kind: "elsewhere", ...previous, to };
+    if (hop === REDIRECTS_FOLLOWED) return { kind: "not-followed", ...previous, to, reason: `we stop after ${REDIRECTS_FOLLOWED} redirects` };
     url = next;
   }
 }

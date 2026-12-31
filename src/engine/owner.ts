@@ -3,6 +3,7 @@ import { addressesOf, hasNoAddress, onCloudflare } from "./address.ts";
 import { day, daysLeft, longestLasting, renewalWindow } from "./checks/web.ts";
 import { covers, NO_NAMES, type CtClient, type CtResult } from "./ct.ts";
 import type { DnsClient } from "./dns/client.ts";
+import { plainName } from "./dns/wire.ts";
 import { reasonToStayAway, withinZone, type OptOutCheck } from "./site.ts";
 import { readPresented, TlsError, type Dial, type Presented } from "./tls.ts";
 import { list, plural, type DirectRequest, type Finding, type Inventory, type NameReview } from "./types.ts";
@@ -135,7 +136,7 @@ export function certificateFacts(der: Uint8Array): CertificateFacts | null {
     const notAfter = Date.parse(certificate.validTo);
     if (Number.isNaN(notBefore) || Number.isNaN(notAfter)) return null;
     return {
-      names: [...(certificate.subjectAltName ?? "").matchAll(/DNS:([^,\s"]+)/g)].map((match) => (match[1] ?? "").toLowerCase()),
+      names: [...(certificate.subjectAltName ?? "").matchAll(/DNS:([^,\s"]+)/g)].map((match) => plainName((match[1] ?? "").toLowerCase())),
       issuer: field("O") ?? field("CN") ?? "Unknown issuer",
       selfSigned: certificate.issuer === certificate.subject,
       notBefore,

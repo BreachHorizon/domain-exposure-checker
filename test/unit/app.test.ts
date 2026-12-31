@@ -130,12 +130,35 @@ describe("the public check", () => {
 
   it("spells out invisible characters from a record, and cuts very long text", async () => {
     const zone = goodZone();
-    zone["example.com"] = { ...zone["example.com"], TXT: [`v=spf1 \u202e\u00a0-all\t${"x".repeat(3000)}`] };
+    zone["example.com"] = { ...zone["example.com"], TXT: [`v=spf1 \u202e\u00a0-all\t\u034f${"\u200b".repeat(500)}`] };
     const { body } = await world({ zone }).check();
     const spf = body.report?.findings.find(({ id }) => id === "spf");
     assert.equal(spf?.status, "action");
-    assert.match(spf.evidence[0]?.value ?? "", /^v=spf1 <U\+202E><U\+00A0>-all<U\+0009>x+… \(\d+ more characters\)$/);
-    assert.doesNotMatch(JSON.stringify(body), /(?! )[\p{C}\p{Z}]/u);
+    const shown = spf.evidence[0]?.value ?? "";
+    assert.match(shown, /^v=spf1 <U\+202E><U\+00A0>-all<U\+0009><U\+034F>(?:<U\+200B>)+.{0,7}… \(\d+ more characters\)$/);
+    assert.ok(shown.length < 2050, `${shown.length} characters`);
+    assert.doesNotMatch(JSON.stringify(body), /(?! )[\p{C}\p{Z}\p{DI}]/u);
+  });
+
+  it("keeps everything a hostile domain publishes inside code marks when the report is copied", async () => {
+    const routes = { "https://example.com/": new Response(null, { status: 301, headers: { location: "http://**evil**.net/" } }) };
+    const attack: ZoneData[string] = {
+      NS: ["[click](x).evil.net"], MX: ["10 **mx**.evil.net"], TXT: ["v=spf1 include:![x](https://evil.net/a.png) -all"], CAA: ["[tag](x) value"],
+    };
+    const copies: string[] = [];
+    for (const dmarc of ["v=DMARC1; p=x` <img src=x> **bold**", "v=DMARC1; p=[x](https://evil.net)"]) {
+      const zone = { ...goodZone(), "example.com": { ...goodZone()["example.com"], ...attack }, "_dmarc.example.com": { TXT: [dmarc] } };
+      const { body } = await world({ zone, routes }).check();
+      assert.ok(body.report);
+      copies.push(reportText(body.report));
+    }
+    for (const copy of copies) {
+      for (const seen of ["include:!", "p=", "mx"]) assert.ok(copy.includes(seen), seen);
+      for (const line of copy.split("\n")) {
+        assert.equal(line.split("`").length % 2, 1, line); // every mark is closed
+        assert.doesNotMatch(line.replace(/`[^`]*`/g, ""), /[[\]<>]|\*\*/, line);
+      }
+    }
   });
 
   it("doesn't let a record add its own lines to the copied report", async () => {

@@ -67,8 +67,8 @@ const LONGEST_TEXT = 2000;
  */
 function readable(_key: string, value: unknown): unknown {
   if (typeof value !== "string") return value;
-  const text = value.length > LONGEST_TEXT ? `${value.slice(0, LONGEST_TEXT)}… (${value.length - LONGEST_TEXT} more characters)` : value;
-  return text.replace(/(?! )[\p{C}\p{Z}]/gu, (character) => `<U+${character.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}>`);
+  const text = value.replace(/(?! )[\p{C}\p{Z}\p{DI}]/gu, (character) => `<U+${character.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}>`);
+  return text.length > LONGEST_TEXT ? `${text.slice(0, LONGEST_TEXT)}… (${text.length - LONGEST_TEXT} more characters)` : text;
 }
 
 export async function handle(request: Request, app: App): Promise<Response> {

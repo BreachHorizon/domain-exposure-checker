@@ -134,16 +134,19 @@ class Reader {
   }
 }
 
-/** Escapes anything that is not a plain character, so hostile labels stay inert. */
+const isPlain = (byte: number): boolean =>
+  (byte >= 0x61 && byte <= 0x7a) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x5f || (byte >= 0x41 && byte <= 0x5a);
+
+/** Keeps letters, digits, hyphens, underscores and a lone wildcard. The rest is escaped the way DNS tools do it. */
 function printable(label: Uint8Array): string {
+  if (label.length === 1 && label[0] === 0x2a) return "*";
   let text = "";
-  for (const byte of label) {
-    if (byte === 0x2e || byte === 0x5c) text += `\\${String.fromCharCode(byte)}`;
-    else if (byte > 0x20 && byte < 0x7f) text += String.fromCharCode(byte);
-    else text += `\\${String(byte).padStart(3, "0")}`;
-  }
+  for (const byte of label) text += isPlain(byte) ? String.fromCharCode(byte) : `\\${String(byte).padStart(3, "0")}`;
   return text;
 }
+
+/** The same for a name from somewhere else, so a hostile one stays inert wherever it's shown. */
+export const plainName = (name: string): string => name.split(".").map((label) => printable(new TextEncoder().encode(label))).join(".");
 
 function ipv6(bytes: Uint8Array): string {
   const groups = Array.from({ length: 8 }, (_, i) => ((bytes[i * 2] ?? 0) << 8) | (bytes[i * 2 + 1] ?? 0));

@@ -69,7 +69,11 @@ describe("requests to the site being checked", () => {
       "https://example.com/": redirect("https://www.example.com/"), "https://www.example.com/": redirect("/en"), "https://www.example.com/en": redirect("/en/home"),
     });
     const page = await fetchHomepage(site, "example.com", "example.com");
-    assert.deepEqual([page.kind, fetcher.sent.length], ["page", 3]);
+    assert.deepEqual([page.kind, fetcher.sent.length], ["not-followed", 3]);
+    assert.match(found(checkHttps({ kind: "requested", homepage: page })).observed, /we stop after 2 redirects/);
+    const loop = visit({ "https://example.com/": redirect("/") });
+    assert.equal((await fetchHomepage(loop.site, "example.com", "example.com")).kind, "not-followed"); // it may only loop without cookies
+    assert.equal(loop.fetcher.sent.length, 3);
   });
 
   it("lists the full address it requested, and shortens very long ones", async () => {
@@ -89,8 +93,20 @@ describe("requests to the site being checked", () => {
     assert.equal(fetcher.sent.length, 0);
   });
 
+  it("only calls a redirect broken when nobody can follow it", async () => {
+    const kind = async (zone: ZoneData, failures: Record<string, "timeout"> = {}) => {
+      const fetcher = fakeFetch({ "https://example.com/": redirect("https://x.example.com/") });
+      const dns = client({ zone: { "example.com": { A: [PUBLIC] }, ...zone }, failures });
+      return (await fetchHomepage(new SiteClient({ fetcher, dns, optedOut: async () => "no", userAgent: "test", zone: "example.com", limit: 5 }), "example.com", "example.com")).kind;
+    };
+    assert.equal(await kind({ "x.example.com": { A: ["10.0.0.1"] } }), "dead-end");
+    assert.equal(await kind({}), "dead-end");
+    assert.equal(await kind({ "x.example.com": { A: ["10.0.0.1"] } }, { "x.example.com AAAA": "timeout" }), "not-followed");
+    assert.equal(await kind({ "x.example.com": { A: ["10.0.0.1", PUBLIC] } }), "not-followed");
+  });
+
   it("reports redirects to other sites, plain HTTP and private hosts without following them", async () => {
-    const outcomes: [string, string][] = [["https://other.com/", "elsewhere"], ["http://www.example.com/", "insecure"], ["http://other.com/", "insecure"], ["https://internal.example.com/", "dead-end"], ["https://missing.example.com/", "dead-end"], ["https://169.254.169.254/", "elsewhere"], ["https://example.com:8443/", "page"], ["javascript:alert(1)", "elsewhere"]];
+    const outcomes: [string, string][] = [["https://other.com/", "elsewhere"], ["http://www.example.com/", "insecure"], ["http://other.com/", "insecure"], ["https://internal.example.com/", "dead-end"], ["https://missing.example.com/", "dead-end"], ["https://169.254.169.254/", "elsewhere"], ["https://example.com:8443/", "not-followed"], ["javascript:alert(1)", "not-followed"], ["https://[", "not-followed"], ["https://mixed.example.com/", "not-followed"]];
     for (const [location, kind] of outcomes) {
       const { fetcher, site } = visit({ "https://example.com/": redirect(location) });
       assert.equal((await fetchHomepage(site, "example.com", "example.com")).kind, kind, location);
@@ -178,6 +194,7 @@ describe("website checks", () => {
     assert.equal(check(file("Contact: security@example.com\nExpires: 2027-06-01T00:00:00Z\n")), "review"); // not a URI
     assert.equal(check(file("Contact: mailto:security@example.com\nExpires: 1 June 2027\n")), "review"); // not a timestamp
     assert.equal(check(file("Contact: mailto:security@example.com\nExpires: 2027-02-30T00:00:00Z\n")), "review"); // not a date
+    assert.equal(check(file("Contact: mailto:security@example.com\nExpires: 2027-02-28T24:00:00Z\n")), "review"); // not an hour
     for (const [contact, expected] of [
       ["https://example.com/report", "healthy"], ["tel:+1-201-555-0123", "healthy"], ["mailto:security@example.com?subject=For%20a@b.c", "healthy"],
       ["https://?", "review"], ["https://", "review"], ["mailto:security", "review"], ["tel:call-us", "review"], ["http://example.com/report", "review"],

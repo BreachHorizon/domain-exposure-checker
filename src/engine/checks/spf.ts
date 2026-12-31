@@ -117,7 +117,7 @@ async function walk(record: string, at: string, dns: DnsClient, result: SpfResul
     if (name === "ptr") result.usesPtr = true;
     if (!spend(result)) return null;
     if (name !== "include") continue;
-    if (top) result.includes.push(target.toLowerCase());
+    if (top) result.includes.push(target.toLowerCase().replace(/\.$/, ""));
     const inner = await follow(target, dns, result);
     if (result.problem) return null;
     // An include matches when the other record says "pass". One that passes everyone matches everyone.
@@ -209,8 +209,8 @@ export function checkSpf(domain: string, spf: SpfResult, mail: MailProvider, sub
       const { term, at } = spf.problem;
       return finding({
         ...base, status: "action", title: "The SPF record contains a mistake", why, caution,
-        observed: `Receivers can't read the term ${quote(term)}${at === domain ? "" : ` in the record at ${at}`}, so the whole record counts as an error.`,
-        fix: at === domain ? ["Correct or remove that term. Look for a stray space after a colon."] : [`Tell whoever runs ${at}, or remove it from your record if you no longer use it.`],
+        observed: `Receivers can't read the term ${quote(term)}${at === domain ? "" : ` in the record at ${quote(at)}`}, so the whole record counts as an error.`,
+        fix: at === domain ? ["Correct or remove that term. Look for a stray space after a colon."] : [`Tell whoever runs ${quote(at)}, or remove it from your record if you no longer use it.`],
       });
     }
     case "too-many-lookups":
@@ -221,7 +221,7 @@ export function checkSpf(domain: string, spf: SpfResult, mail: MailProvider, sub
     case "broken-include":
       return finding({
         ...base, status: "action", title: "The SPF record points to a name with no SPF record", why, caution,
-        observed: `It refers to ${spf.problem.target}, which doesn't publish exactly one SPF record. Receivers treat that as an error.`,
+        observed: `It refers to ${quote(spf.problem.target)}, which doesn't publish exactly one SPF record. Receivers treat that as an error.`,
         fix: ["Check the value with that provider.", "Remove it if you no longer use the service."],
       });
     case undefined:

@@ -35,7 +35,11 @@ The live certificate check goes one step further. It connects to the address tha
 
 ## Text from the checked domain
 
-DNS records, headers and certificates can hold anything. The page only inserts them as text, never as HTML or as links. The API also spells out invisible characters, such as `<U+202E>`, which reverses the reading direction. Very long values are cut, and so are long lists of records.
+DNS records, headers and certificates can hold anything, and someone will paste the report into a ticket.
+
+- The page only inserts them as text, never as HTML or as links.
+- Inside a sentence, record text is always marked as code (`quote`). Names keep only plain characters, and the rest is escaped (`plainName`).
+- The API spells out invisible characters, such as `<U+202E>`, which reverses the reading direction. It also cuts very long values and long lists of records.
 
 ## Proving ownership
 

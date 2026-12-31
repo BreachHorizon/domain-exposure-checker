@@ -58,7 +58,7 @@ describe("SPF", () => {
       ["v=spf1 ptr -all", "review", /discouraged/],
       ["v=spf1 ip4:0.0.0.0/0 -all", "action", /anyone/],
       ["v=spf1 ip6:::/0 -all", "action", /anyone/],
-      ["v=spf1 include:gone.test -all", "action", /no SPF record/],
+      ["v=spf1 include:gone.test -all", "action", /no SPF record/], ["v=spf1 include:<yourdomain> -all", "action", /no SPF record/],
     ];
     for (const [record, status, title] of cases) {
       const result = await spf(record);
@@ -77,13 +77,19 @@ describe("SPF", () => {
       assert.equal((await spf(`v=spf1 ${terms}`)).status, "healthy", terms);
     }
     const inside = await spf("v=spf1 include:mail.test -all", { "mail.test": { TXT: ["v=spf1 ip4:nope -all"] } });
-    assert.match(inside.observed, /"ip4:nope" in the record at mail\.test/);
+    assert.match(inside.observed, /`ip4:nope` in the record at `mail\.test`/);
+  });
+
+  it("follows a name that's written with its final dot", async () => {
+    const dns = client({ "example.com": { TXT: ["v=spf1 include:_SPF.mail.test. -all"] }, "_spf.mail.test": { TXT: ["v=spf1 ip4:93.184.215.1 -all"] } });
+    const result = await evaluateSpf("example.com", dns);
+    assert.deepEqual([result.problem, result.complete, result.includes], [null, true, ["_spf.mail.test"]]);
   });
 
   it("notices an include that lets everyone in, and names it", async () => {
     const result = await spf("v=spf1 include:outer.test -all", { "outer.test": { TXT: ["v=spf1 include:inner.test -all"] }, "inner.test": { TXT: ["v=spf1 +all"] } });
     assert.equal(result.status, "action");
-    assert.match(result.observed, /"include:outer\.test"/);
+    assert.match(result.observed, /`include:outer\.test`/);
   });
 
   it("never calls a failed lookup a missing or broken record", async () => {
@@ -172,7 +178,7 @@ describe("DMARC", () => {
 
   it("names the tag that's wrong", async () => {
     const result = await dmarc("example.com", { "_dmarc.example.com": { TXT: ["v=DMARC1; p=reject; np=rejct"] } });
-    assert.match(result.observed, /"np=rejct"/);
+    assert.match(result.observed, /`np=rejct`/);
   });
 
   it("only counts as fully enforced without exceptions", () => {

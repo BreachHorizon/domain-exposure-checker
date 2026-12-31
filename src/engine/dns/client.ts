@@ -1,6 +1,6 @@
 import { readBytes } from "../body.ts";
 import type { DnsRequest } from "../types.ts";
-import { decodeMessage, encodeQuery, TYPES, type DnsRecord, type RecordData, type RecordType } from "./wire.ts";
+import { decodeMessage, encodeQuery, plainName, TYPES, type DnsRecord, type RecordData, type RecordType } from "./wire.ts";
 
 /** Sends one DNS message and returns the reply. */
 export type DnsTransport = (message: Uint8Array, signal: AbortSignal) => Promise<Uint8Array>;
@@ -73,10 +73,11 @@ export class DnsClient {
   }
 
   lookup(name: string, type: RecordType): Promise<Lookup> {
-    const key = `${this.checkingDisabled ? "cd " : ""}${type} ${name.toLowerCase()}`;
+    const asked = name.toLowerCase().replace(/\.$/, ""); // a record may write a name with its final dot
+    const key = `${this.checkingDisabled ? "cd " : ""}${type} ${asked}`;
     let pending = this.cache.get(key);
     if (!pending) {
-      pending = this.ask(name.toLowerCase(), type);
+      pending = this.ask(asked, type);
       this.cache.set(key, pending);
     }
     return pending;
@@ -98,7 +99,7 @@ export class DnsClient {
       const reply = decodeMessage(
         await this.transport(encodeQuery(name, type, this.checkingDisabled), AbortSignal.timeout(this.timeoutMs)),
       );
-      if (reply.question?.name !== name || reply.question.code !== TYPES[type]) {
+      if (reply.question?.name !== plainName(name) || reply.question.code !== TYPES[type]) {
         return this.record({ ...base, outcome: "error" });
       }
       const records = reply.answers.filter((record) => record.data.type === type);

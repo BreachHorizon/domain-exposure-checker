@@ -1,5 +1,5 @@
 import type { Finding, Report, RequestLog, Status } from "../src/engine/types.ts";
-import { copyButton, el, icon, link, recordBlock } from "./dom.ts";
+import { copyButton, el, icon, link, prose, recordBlock } from "./dom.ts";
 import { coverage, findingText, headline, LABELS, nameCount, reportText, STATUSES } from "./text.ts";
 
 const part = (title: string, ...body: (Node | string | null | false)[]) => el("div", { class: "part" }, el("h4", {}, title), ...body);
@@ -8,11 +8,11 @@ export function findingTicket(item: Finding, domain: string, open: boolean): HTM
   const { status, title, observed, why, fix, record, caution, evidence, owner, verify, limits, references } = item;
   const copied = findingText(item, domain);
   return el("details", { class: "ticket", open },
-    el("summary", {}, icon(status), el("h3", { class: "title" }, el("span", { class: "hidden" }, `${LABELS[status]}: `), title), el("span", { class: "observed" }, observed)),
+    el("summary", {}, icon(status), el("h3", { class: "title" }, el("span", { class: "hidden" }, `${LABELS[status]}: `), title), el("span", { class: "observed" }, ...prose(observed))),
     el("div", { class: "body" },
       el("div", { class: "work" },
         why && part("Why it matters", el("p", {}, why)),
-        fix && part("How to fix it", fix.length === 1 ? el("p", {}, fix[0]) : el("ol", {}, ...fix.map((step) => el("li", {}, step)))),
+        fix && part("How to fix it", fix.length === 1 ? el("p", {}, ...prose(fix[0] ?? "")) : el("ol", {}, ...fix.map((step) => el("li", {}, ...prose(step))))),
         record && part("Record to publish", recordBlock(record)),
         caution && part("Watch out", el("p", {}, caution)),
         verify && (fix || status === "unknown") ? part("How to check it afterwards", el("p", {}, verify)) : null,

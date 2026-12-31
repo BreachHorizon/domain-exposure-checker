@@ -14,6 +14,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
   return node;
 }
 
+/** Sentences mark record text with backticks. */
+export const prose = (text: string): Child[] => text.split("`").map((part, index) => (index % 2 === 1 ? el("code", {}, part) : part));
+
 export function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`missing #${id}`);

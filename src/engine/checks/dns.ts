@@ -151,7 +151,7 @@ export async function checkCaa(domain: string, dns: DnsClient): Promise<CheckRes
     if (records.length === 0) continue;
     const base = {
       id: "caa", area: "dns" as const, references,
-      evidence: records.map(({ tag, value }) => ({ label: `CAA ${tag}`, value: value || "(empty)" })),
+      evidence: records.map(({ tag, value }) => ({ label: /^[a-z\d]+$/.test(tag) ? `CAA ${tag}` : "CAA, invalid tag", value: value || "(empty)" })),
       limits: "It binds certificate authorities when they issue. It doesn't affect certificates that already exist.",
     };
     if (records.some(({ tag }) => tag === "issue")) {

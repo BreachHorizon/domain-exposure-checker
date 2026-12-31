@@ -275,9 +275,9 @@ export type FileFetch =
   /** certain: nobody else could fetch it either. */
   | { kind: "failed" | "not-sent"; reason: string; certain: boolean };
 
-/** NaN for anything but a real date and time. JavaScript would quietly move February 30 to March. */
+/** NaN for anything but a real date and time. JavaScript would quietly move February 30 to March, and 24:00 to the next day. */
 function timestamp(text: string): number {
-  const [, date = "", dayOfMonth = ""] = /^(\d{4}-\d{2}-(\d{2}))T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(text) ?? [];
+  const [, date = "", dayOfMonth = ""] = /^(\d{4}-\d{2}-(\d{2}))T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(text) ?? [];
   return new Date(`${date}T00:00:00Z`).getUTCDate() === Number(dayOfMonth) ? Date.parse(text) : Number.NaN;
 }
 
