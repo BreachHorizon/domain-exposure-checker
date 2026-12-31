@@ -179,8 +179,8 @@ export function checkHsts(web: WebState): CheckResult {
   const advice = {
     why: "HSTS tells browsers to use HTTPS every time, so nobody on a shared network can downgrade the connection.",
     fix: [
-      "Send the header Strict-Transport-Security: max-age=86400 on every HTTPS response. That lasts one day.",
-      "If nothing breaks after a few days, raise it to max-age=31536000, which is one year.",
+      "Send the header Strict-Transport-Security: max-age=300 on every HTTPS response. That lasts five minutes, so a mistake passes quickly.",
+      "If nothing breaks, raise it in steps: a week, a month, then max-age=31536000, which is one year.",
     ],
     caution: "Leave out includeSubDomains and preload until every subdomain works over HTTPS. They're hard to undo.",
   };

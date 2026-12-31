@@ -22,13 +22,13 @@ const MICROSOFT: BlindSpot[] = [
     references: [learn("entra/identity/conditional-access/policy-block-legacy-authentication", "Block legacy authentication")],
   },
   {
-    id: "sessions",
+    id: "microsoft-sessions",
     title: "Stolen sessions are limited",
     detail: "A stolen session token gets past MFA. Review sign-in logs. With Entra ID P1, which Business Premium includes, see whether token protection fits your devices.",
     references: [learn("entra/identity/conditional-access/concept-token-protection", "Token protection")],
   },
   {
-    id: "app-consent",
+    id: "microsoft-app-consent",
     title: "Users can't approve any app they like",
     detail: "One consent click can give an outside app lasting access to a mailbox. Limit consent and review the apps already approved.",
     references: [learn("entra/identity/enterprise-apps/configure-user-consent", "Configure user consent")],
