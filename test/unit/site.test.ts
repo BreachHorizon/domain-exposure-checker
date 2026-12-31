@@ -264,7 +264,7 @@ describe("certificate logs", () => {
   it("tries once more after an outage, but not when the allowance is spent", async () => {
     const recovered = ct(new Response("", { status: 503 }), [issuance(1, ["example.com"], NOW, NOW + DAY)]);
     assert.equal((await recovered.ct.forHost("example.com", () => true)).ok, true);
-    assert.deepEqual(recovered.ct.log.map(({ outcome }) => outcome), ["the service returned 503", "answered"]);
+    assert.deepEqual(recovered.ct.log.map(({ outcome }) => outcome), ["the service is too busy right now", "answered"]);
     const spent = ct(new Response("", { status: 429 }), []);
     assert.equal((await spent.ct.forHost("example.com", never)).ok, false);
     assert.equal(spent.fetcher.sent.length, 1);
@@ -294,6 +294,30 @@ describe("certificate logs", () => {
     const more = (id: number) => [{ ...year(-80, 5), id: String(id) }];
     assert.deepEqual(await search(more(1), more(2), more(3), more(4)), { sent: 3, status: "unknown" }); // there may be a newer one further on
     assert.deepEqual(await search([old], new Response("", { status: 429 })), { sent: 2, status: "unknown" });
+  });
+
+  it("doesn't start over after a long wait, and stops reading when time is up", async (test) => {
+    test.mock.timers.enable({ apis: ["Date"], now: NOW });
+    const slow = async (seconds: number, answer: (page: number) => Response) => {
+      let sent = 0;
+      const fetcher = async () => {
+        test.mock.timers.tick(seconds * 1000);
+        return answer(sent += 1);
+      };
+      const result = await new CtClient({ fetcher, apiKey: undefined, limit: 6 }).forTree("example.com", 5);
+      return [sent, result.ok, result.ok && result.complete];
+    };
+    const page = (id: number) => Response.json([{ ...year(-80, 5), id: String(id) }]);
+    assert.deepEqual(await slow(10, () => new Response("", { status: 503 })), [1, false, false]);
+    assert.deepEqual(await slow(1, () => new Response("", { status: 503 })), [2, false, false]);
+    assert.deepEqual(await slow(5.5, page), [2, true, false]);
+  });
+
+  it("never waits longer than agreed for an answer that doesn't come", async () => {
+    const fetcher = (_: string, { signal }: RequestInit) => new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+    const search = new CtClient({ fetcher, apiKey: undefined, limit: 6, patienceMs: 60 });
+    assert.deepEqual(await search.forHost("example.com", never), { ok: false, reason: "the service timed out" });
+    assert.equal(search.log.length, 1);
   });
 
   it("never sends more requests than it may", async () => {

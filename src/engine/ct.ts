@@ -31,16 +31,19 @@ export interface CtOptions {
   apiKey: string | undefined;
   /** Most requests to send, retries included. */
   limit: number;
-  timeoutMs?: number;
+  /** Longest wait for one search, all its pages together. On a bad day the service needs ten seconds for one answer. */
+  patienceMs?: number;
 }
 
 export class CtClient {
   readonly log: ServiceRequest[] = [];
   private readonly options: CtOptions;
+  private readonly patienceMs: number;
   private remaining: number;
 
   constructor(options: CtOptions) {
     this.options = options;
+    this.patienceMs = options.patienceMs ?? 12_000;
     this.remaining = options.limit;
   }
 
@@ -60,6 +63,7 @@ export class CtClient {
   private async collect(
     query: Record<string, string>, pages: number, purpose: string, enough: (found: Issuance[]) => boolean,
   ): Promise<CtResult> {
+    const until = Date.now() + this.patienceMs;
     const issuances: Issuance[] = [];
     const partial = (reason: string): CtResult => (issuances.length > 0 ? { ok: true, issuances, complete: false } : { ok: false, reason });
     let unread = false;
@@ -70,7 +74,7 @@ export class CtClient {
       url.searchParams.append("expand", "dns_names");
       url.searchParams.append("expand", "issuer");
       if (after !== null) url.searchParams.set("after", after);
-      const batch = await this.request(url, purpose);
+      const batch = await this.request(url, purpose, until);
       if (!batch.ok) return partial(batch.reason);
       // The API documents no page size, so only an empty page proves the end.
       if (batch.items.length === 0) return { ok: true, issuances, complete: !unread };
@@ -85,15 +89,19 @@ export class CtClient {
     return { ok: true, issuances, complete: false };
   }
 
-  /** One retry, for passing trouble only. A spent allowance or a strange answer won't improve. */
-  private async request(url: URL, purpose: string): Promise<Batch> {
-    const first = await this.attempt(url, purpose);
-    return first.ok || !first.passing ? first : this.attempt(url, purpose);
+  /** One retry, only for passing trouble that shows up early. After a long wait, another one isn't worth it. */
+  private async request(url: URL, purpose: string, until: number): Promise<Batch> {
+    const started = Date.now();
+    const first = await this.attempt(url, purpose, until);
+    const early = Date.now() - started < this.patienceMs / 6;
+    return first.ok || !first.passing || !early ? first : this.attempt(url, purpose, until);
   }
 
-  private async attempt(url: URL, purpose: string): Promise<Batch> {
-    const { fetcher, apiKey, timeoutMs = 6000 } = this.options;
+  private async attempt(url: URL, purpose: string, until: number): Promise<Batch> {
+    const { fetcher, apiKey } = this.options;
     if (this.remaining <= 0) return { ok: false, reason: "the request limit was reached", passing: false };
+    const left = until - Date.now();
+    if (left < this.patienceMs / 10) return { ok: false, reason: "the service was too slow", passing: false };
     this.remaining -= 1;
     const fail = (reason: string, passing = false): Batch => {
       this.log.push({ service: "SSLMate certificate search", purpose, outcome: reason });
@@ -103,9 +111,10 @@ export class CtClient {
       const response = await fetcher(url.href, {
         headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
         redirect: "manual",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(left),
       });
       if (response.status === 429) return fail("the hourly allowance is used up");
+      if (response.status === 503) return fail("the service is too busy right now", true);
       if (!response.ok) return fail(`the service returned ${response.status}`, response.status >= 500);
       const body = await readText(response, MAX_BYTES);
       if (body === null) return fail("the answer was too large to read");

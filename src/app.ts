@@ -44,8 +44,9 @@ class Refusal extends Error {
 }
 
 const MAX_BODY = 16 * 1024;
-/** Most certificate searches in one owner step. A full inventory reads several pages. */
+/** An owner step may search and wait longer than a report, because a full inventory reads several pages. */
 const OWNER_CT_LIMIT = 12;
+const OWNER_CT_PATIENCE = 30_000;
 
 const HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -162,7 +163,7 @@ async function ownerStep(request: Request, app: App): Promise<unknown> {
   if (!(await limits.take("owner", target.zone))) throw new Refusal(429, "limit", "You've reached today's limit for owner checks on this domain. Come back tomorrow.");
   if (!(await limits.take("steps", "all"))) throw new Refusal(429, "busy", "We've reached today's limit for all visitors. Come back tomorrow.");
 
-  const ct = certificates(app, OWNER_CT_LIMIT);
+  const ct = certificates(app, OWNER_CT_LIMIT, OWNER_CT_PATIENCE);
   const direct: DirectRequest[] = [];
   const result = await run({ app, body, target, dns, optedOut: optOut, ct, now, direct });
   return { step: body.step, ...result, requests: requestLog(dns, ct, direct) };
@@ -265,7 +266,7 @@ const userAgent = (request: Request, app: App): string =>
 /** Asked again for every name we're about to contact, because a single name can opt out on its own. */
 const optOutCheck = (app: App, { zone }: Target, dns: DnsClient): OptOutCheck => (host) => optedOut({ domain: host, zone }, app.optOuts, dns);
 
-const certificates = (app: App, limit: number): CtClient => new CtClient({ fetcher: app.fetcher, apiKey: app.ctKey, limit });
+const certificates = (app: App, limit: number, patienceMs?: number): CtClient => new CtClient({ fetcher: app.fetcher, apiKey: app.ctKey, limit, patienceMs });
 
 function strings(value: unknown, most: number): string[] {
   if (!Array.isArray(value) || value.length > most || !value.every((item) => typeof item === "string")) {

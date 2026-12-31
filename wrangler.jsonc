@@ -42,7 +42,7 @@
         // Kill switch: "on", "dns-only" (never contacts the checked site) or "off".
         "SERVICE_MODE": "on",
         "OWNER_CHECKS": "on",
-        "TURNSTILE_SITE_KEY": ""
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAHLhW5GHI-PBc1kU"
       }
     }
   }

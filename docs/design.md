@@ -83,7 +83,7 @@ Change `RULES_VERSION` in `src/engine/run.ts` whenever a rule changes.
 ## Known limits
 
 - DNS answers come from one resolver at one moment.
-- The certificate search has an hourly allowance. When it's used up, reports still work, but expiry and the name count become "Insufficient evidence" and "not counted".
+- The certificate search has an hourly allowance, and on a busy day it needs ten seconds for an answer or refuses. A report waits at most 12 seconds. Without an answer it still works, but expiry and the name count become "Insufficient evidence" and "not counted".
 - Direct requests come from Cloudflare's network. Some sites block those, or show a bot page instead.
 - Large certificate search results can go over the free plan's CPU limit.
 - The live certificate check only uses IPv4.
