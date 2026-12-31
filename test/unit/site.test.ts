@@ -114,6 +114,19 @@ describe("requests to the site being checked", () => {
     }
   });
 
+  it("names the redirect's target exactly, and only follows normal host names", async () => {
+    const say = async (location: string) => {
+      const { fetcher, site } = visit({ "https://example.com/": redirect(location) });
+      const { status, observed } = found(checkHttps({ kind: "requested", homepage: await fetchHomepage(site, "example.com", "example.com") }));
+      assert.equal(fetcher.sent.length, 1, location);
+      return `${status}: ${observed}`;
+    };
+    assert.match(await say("https://other.test:8443/"), /^healthy: .* It redirects to other\.test:8443, which we didn't follow\.$/);
+    assert.match(await say("https://[2606:4700::1111]/"), /redirects to \[2606:4700::1111\], which/);
+    assert.match(await say("https://example.com:8443/"), /^unknown: example\.com redirects to example\.com:8443\. We didn't follow because we only request HTTPS on its normal port\.$/);
+    assert.match(await say("https://**a`b**.example.com/"), /^unknown: example\.com redirects to \\042\\042a\\096b\\042\\042\.example\.com\. We didn't follow because that isn't a normal host name\.$/);
+  });
+
   it("turns Cloudflare's edge errors into certificate and connection results", async () => {
     const kinds: [number, string | null][] = [[526, "certificate"], [525, "handshake"], [522, null], [530, null]];
     for (const [status, tls] of kinds) {

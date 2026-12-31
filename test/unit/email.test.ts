@@ -70,7 +70,7 @@ describe("SPF", () => {
   it("finds a mistake anywhere, because one makes receivers drop the whole record", async () => {
     const mistakes = [
       "-all ip4:300.1.1.1", "ip4:93.184.215.0/33 -all", "ip4:93.184.215 -all", "ip6:zz::1 -all", "ip6:2606::/129 -all", "a/33 -all", "mx//129 -all",
-      "include -all", "unknown:x -all", "-all:x", "redirect=a.test redirect=b.test", "redirect=", "-all exp=a.test exp=b.test", "exp= -all",
+      "include:caf\u00e9.test -all", "include:a.test\u200b -all", "include -all", "unknown:x -all", "-all:x", "redirect=a.test redirect=b.test", "redirect=", "-all exp=a.test exp=b.test", "exp= -all",
     ];
     for (const terms of mistakes) assert.match((await spf(`v=spf1 ${terms}`)).title, /contains a mistake/, terms);
     for (const terms of ["a/24//64 -all", "mx:mail.test/24 -all", "exp=why.test -all", "custom=1 -all", "A MX IP4:93.184.215.1 -ALL"]) {
@@ -78,6 +78,12 @@ describe("SPF", () => {
     }
     const inside = await spf("v=spf1 include:mail.test -all", { "mail.test": { TXT: ["v=spf1 ip4:nope -all"] } });
     assert.match(inside.observed, /`ip4:nope` in the record at `mail\.test`/);
+  });
+
+  it("shows an unusual name the way the record writes it", async () => {
+    assert.match((await spf("v=spf1 include:<yourdomain> -all")).observed, /refers to `<yourdomain>`/);
+    assert.match((await spf("v=spf1 include:a`b.test -all")).observed, /refers to `a<U\+0060>b\.test`/);
+    assert.equal((await spf("v=spf1 include:a+b.test -all", { "a+b.test": { TXT: ["v=spf1 -all"] } })).status, "healthy");
   });
 
   it("follows a name that's written with its final dot", async () => {

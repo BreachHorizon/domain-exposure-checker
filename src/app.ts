@@ -60,6 +60,7 @@ const HEADERS = {
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body, readable), { status, headers: HEADERS });
 
 const LONGEST_TEXT = 2000;
+const ROOM_FOR_NOTE = 30;
 
 /**
  * Some of the text in a report comes from the checked domain. Invisible characters are spelled out,
@@ -68,7 +69,9 @@ const LONGEST_TEXT = 2000;
 function readable(_key: string, value: unknown): unknown {
   if (typeof value !== "string") return value;
   const text = value.replace(/(?! )[\p{C}\p{Z}\p{DI}]/gu, (character) => `<U+${character.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}>`);
-  return text.length > LONGEST_TEXT ? `${text.slice(0, LONGEST_TEXT)}… (${text.length - LONGEST_TEXT} more characters)` : text;
+  if (text.length <= LONGEST_TEXT) return text;
+  const kept = LONGEST_TEXT - ROOM_FOR_NOTE;
+  return `${text.slice(0, kept)}… (${text.length - kept} more characters)`;
 }
 
 export async function handle(request: Request, app: App): Promise<Response> {

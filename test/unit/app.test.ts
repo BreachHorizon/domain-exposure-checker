@@ -136,7 +136,7 @@ describe("the public check", () => {
     assert.equal(spf?.status, "action");
     const shown = spf.evidence[0]?.value ?? "";
     assert.match(shown, /^v=spf1 <U\+202E><U\+00A0>-all<U\+0009><U\+034F>(?:<U\+200B>)+.{0,7}… \(\d+ more characters\)$/);
-    assert.ok(shown.length < 2050, `${shown.length} characters`);
+    assert.ok(shown.length > 1900 && shown.length <= 2000, `${shown.length} characters`);
     assert.doesNotMatch(JSON.stringify(body), /(?! )[\p{C}\p{Z}\p{DI}]/u);
   });
 

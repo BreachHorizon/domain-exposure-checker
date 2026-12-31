@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { addressesOf, isPublicAddress, onCloudflare } from "../../src/engine/address.ts";
 import { dataOf, DnsClient, dohTransport, texts } from "../../src/engine/dns/client.ts";
-import { decodeMessage, encodeName, encodeQuery } from "../../src/engine/dns/wire.ts";
+import { decodeMessage, encodeName, encodeQuery, normalName, plainName } from "../../src/engine/dns/wire.ts";
 import { answer, fakeDns, readQuestion } from "../support/dns.ts";
 import { client, PUBLIC } from "../support/world.ts";
 
@@ -84,6 +84,24 @@ describe("DNS messages", () => {
     const record = decodeMessage(message).answers[0];
     assert.equal(record?.data.type === "CNAME" && record.data.target, "\\060img\\032src\\061x\\062\\046\\010");
   });
+
+  it("asks for exactly the name it read, whatever bytes are in it", () => {
+    for (let byte = 0; byte < 256; byte += 1) {
+      const question = Uint8Array.from([0, 0, 0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0, 3, 0x78, byte, 0x79, 1, byte, 0, 0, 1, 0, 1]);
+      const name = decodeMessage(question).question?.name ?? "";
+      assert.match(name, /^(?:x(?:[a-z0-9_-]|\\\d{3})y)\.(?:[a-z0-9_*-]|\\\d{3})$/);
+      assert.equal(normalName(name), name);
+      const lower = byte >= 0x41 && byte <= 0x5a ? byte + 32 : byte;
+      assert.deepEqual([...encodeQuery(name, "A").subarray(12, 19)], [3, 0x78, lower, 0x79, 1, lower, 0], name);
+    }
+  });
+
+  it("doesn't confuse a backslash in someone's text with an escaped character", () => {
+    assert.equal(plainName("A\\043b.Test."), "a\\092043b.test");
+    assert.deepEqual(encodeName(plainName("a\\043b")), encodeName("a\\092043b"));
+    assert.deepEqual([...encodeName("a\\043b")], [3, 0x61, 0x2b, 0x62, 0]);
+    assert.equal(normalName("."), ".");
+  });
 });
 
 describe("DNS client", () => {
@@ -91,6 +109,15 @@ describe("DNS client", () => {
     const dns = client({ "example.com": { A: ["93.184.215.14"] } });
     await Promise.all([dns.lookup("example.com", "A"), dns.lookup("EXAMPLE.com", "A"), dns.lookup("example.com", "A")]);
     assert.deepEqual(dns.log, [{ name: "example.com", type: "A", outcome: "answered" }]);
+  });
+
+  it("finds names with unusual characters, and the root", async () => {
+    const dns = client({ "mx+one.example.com": { A: ["93.184.215.14"] }, "a\\043b.test": { TXT: ["yes"] }, "": { NS: ["a.root-servers.net"] } });
+    assert.equal((await dns.lookup("mx\\043one.example.com", "A")).outcome, "ok"); // as it comes out of a record
+    assert.equal((await dns.lookup("mx+one.example.com", "A")).outcome, "ok");
+    assert.equal((await dns.lookup(plainName("a\\043b.test"), "TXT")).outcome, "ok");
+    assert.equal((await dns.lookup(".", "NS")).outcome, "ok");
+    assert.equal(dns.log.length, 3); // both ways of writing the first name are one question
   });
 
   it("tells missing records, missing names and failures apart", async () => {

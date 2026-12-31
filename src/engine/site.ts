@@ -18,8 +18,7 @@ export type OptOutCheck = (host: string) => Promise<"yes" | "no" | "unknown">;
 export async function reasonToStayAway(host: string, optedOut: OptOutCheck): Promise<string | null> {
   const answer = await optedOut(host);
   if (answer === "no") return null;
-  const name = plainName(host);
-  return answer === "yes" ? `${name} has opted out of our checks` : `we couldn't look up whether ${name} has opted out`;
+  return answer === "yes" ? `${host} has opted out of our checks` : `we couldn't look up whether ${host} has opted out`;
 }
 
 export interface SiteOptions {
@@ -34,6 +33,12 @@ export interface SiteOptions {
 }
 
 export const withinZone = (host: string, zone: string): boolean => host === zone || host.endsWith(`.${zone}`);
+
+/** Letters, digits, hyphens and underscores. Every host we contact is one of these, so its name is safe to show. */
+const ORDINARY_HOST = /^[\w-]+(?:\.[\w-]+)*$/;
+
+/** A redirect can lead to any name. The URL parser only lets an address through between brackets. */
+const shown = ({ hostname, port }: URL): string => `${hostname.startsWith("[") ? hostname : plainName(hostname)}${port && `:${port}`}`;
 
 /**
  * Statuses Cloudflare's network returns when it can't complete a Worker's request.
@@ -66,6 +71,7 @@ export class SiteClient {
     const refuse = (reason: string, certain = false): SiteResult => ({ kind: "refused", reason, certain });
     if (url.protocol !== "https:" || url.port !== "") return refuse("we only request HTTPS on its normal port");
     if (!withinZone(url.hostname, zone)) return refuse("it's on another domain");
+    if (!ORDINARY_HOST.test(url.hostname)) return refuse("that isn't a normal host name");
 
     // Every hop is looked up and checked first. Cloudflare's network also refuses private addresses
     // when it connects, which covers a name that changes its answer in between.
@@ -134,7 +140,7 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     const result = await site.get(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
     if (result.kind === "refused") {
       const { reason, certain } = result;
-      return previous === null ? { kind: "not-sent", reason } : { kind: certain ? "dead-end" : "not-followed", ...previous, to: plainName(url.hostname), reason };
+      return previous === null ? { kind: "not-sent", reason } : { kind: certain ? "dead-end" : "not-followed", ...previous, to: shown(url), reason };
     }
     if (result.kind === "failed") return { kind: "failed", host: url.hostname, reason: result.reason, tls: result.tls };
     const { response } = result;
@@ -146,7 +152,7 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     previous = { host: url.hostname, headers: response.headers };
     if (!URL.canParse(location, url)) return { kind: "not-followed", ...previous, to: "an address we can't read", reason: "it isn't valid" };
     const next: URL = new URL(location, url);
-    const to = plainName(next.hostname);
+    const to = shown(next);
     if (next.protocol === "http:") return { kind: "insecure", ...previous, to };
     if (next.protocol !== "https:") return { kind: "not-followed", ...previous, to: `a ${next.protocol} link`, reason: "it isn't a web address" };
     if (!withinZone(next.hostname, zone)) return { kind: "elsewhere", ...previous, to };

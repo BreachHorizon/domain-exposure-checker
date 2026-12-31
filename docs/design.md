@@ -38,8 +38,10 @@ The live certificate check goes one step further. It connects to the address tha
 DNS records, headers and certificates can hold anything, and someone will paste the report into a ticket.
 
 - The page only inserts them as text, never as HTML or as links.
-- Inside a sentence, record text is always marked as code (`quote`). Names keep only plain characters, and the rest is escaped (`plainName`).
-- The API spells out invisible characters, such as `<U+202E>`, which reverses the reading direction. It also cuts very long values and long lists of records.
+- Inside a sentence, record text is always marked as code (`quote`).
+- Names have one form in the code: anything but letters, digits, hyphens and underscores is written as `\DDD`, the way DNS tools do it. They turn back into the exact bytes only inside a DNS question.
+- A redirect to a host with unusual characters in its name isn't followed.
+- The API spells out invisible characters, such as `<U+202E>`, which reverses the reading direction. It also cuts very long values and long lists of records. Together with the rules above, that keeps a pasted report free of someone else's links and images.
 
 ## Proving ownership
 

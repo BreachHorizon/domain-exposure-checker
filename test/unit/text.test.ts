@@ -42,7 +42,7 @@ describe("copied text", () => {
       id: "x", area: "dns", status: "review", title: "Title", observed: "Seen.", limits: "Limits.",
       evidence: [{ label: "TXT", value: "a`b\n# Heading\n[link](https://evil.test)" }],
     };
-    assert.ok(findingText(item, "example.com").includes("- TXT: `a'b # Heading [link](https://evil.test)`"));
+    assert.ok(findingText(item, "example.com").includes("- TXT: `a<U+0060>b # Heading [link](https://evil.test)`"));
   });
 
 });

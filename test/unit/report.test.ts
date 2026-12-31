@@ -112,6 +112,11 @@ describe("a whole report", () => {
     assert.ok(!outside.sent.some((url) => url.includes("other.com")));
   });
 
+  it("looks a mail server up under its exact name, however unusual", async () => {
+    const { result } = await report({ zone: { "example.com": { NS: ["ns1.dns-host.net"], A: [PUBLIC], MX: ["10 mx+one.example.com"] }, "mx+one.example.com": { A: [PUBLIC] } } }, goodRoutes());
+    assert.ok(result.findings.some(({ status, title }) => status === "healthy" && title === "Mail servers are listed and resolve"));
+  });
+
   it("doesn't suggest p=reject to a domain that only stopped listing mail servers", async () => {
     const record = async (zone: ZoneData) => (await report({ zone }, { [CT]: Response.json([]) })).result.findings.find(({ id }) => id === "dmarc")?.record?.value ?? "";
     const base = { NS: ["ns1.dns-host.net", "ns2.dns-host.net"] };

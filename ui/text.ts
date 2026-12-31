@@ -1,4 +1,4 @@
-import { plural, type Finding, type Report, type Status } from "../src/engine/types.ts";
+import { asCode, plural, type Finding, type Report, type Status } from "../src/engine/types.ts";
 
 /** Wording shared by the page and the copied text. No page code in here, so tests can use it directly. */
 
@@ -28,7 +28,7 @@ export const nameCount = ({ footprint: { names } }: Pick<Report, "footprint">): 
   names === null ? "not counted" : names === 0 ? "none found" : `at least ${names}`;
 
 /** Evidence comes from the checked domain, so it's kept on one line inside code marks when pasted elsewhere. */
-const quoted = (value: string) => `\`${value.replace(/\s+/g, " ").replaceAll("`", "'")}\``;
+const quoted = (value: string) => asCode(value.replace(/\s+/g, " "));
 
 export function findingText(item: Finding, domain: string): string {
   const { title, status, observed, why, fix, record, caution, verify, owner, limits, evidence, references } = item;

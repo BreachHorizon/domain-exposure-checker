@@ -1,4 +1,5 @@
 import { answered, texts, type DnsClient } from "../dns/client.ts";
+import { plainName } from "../dns/wire.ts";
 import { finding, quote, type CheckResult, type Finding, type MailProvider } from "../types.ts";
 
 /** RFC 7208 section 4.6.4: evaluation may cause at most 10 DNS lookups. */
@@ -47,6 +48,7 @@ function parseSpf(record: string): { terms: Term[]; redirect: string | null } | 
   const terms: Term[] = [];
   const modifiers = new Map<string, string>();
   for (const text of record.split(/ +/).slice(1).filter(Boolean)) {
+    if (/[^\x21-\x7e]/.test(text)) return { invalid: text }; // only visible ASCII is allowed (section 12)
     const [, modifier = "", value = ""] = /^([a-z][\w.-]*)=(\S*)$/i.exec(text) ?? [];
     if (modifier !== "") {
       const name = modifier.toLowerCase();
@@ -117,7 +119,7 @@ async function walk(record: string, at: string, dns: DnsClient, result: SpfResul
     if (name === "ptr") result.usesPtr = true;
     if (!spend(result)) return null;
     if (name !== "include") continue;
-    if (top) result.includes.push(target.toLowerCase().replace(/\.$/, ""));
+    if (top) result.includes.push(plainName(target));
     const inner = await follow(target, dns, result);
     if (result.problem) return null;
     // An include matches when the other record says "pass". One that passes everyone matches everyone.
@@ -136,7 +138,7 @@ async function follow(target: string, dns: DnsClient, result: SpfResult): Promis
     result.complete = false; // a macro depends on the message, so it can't be followed here
     return null;
   }
-  const lookup = await dns.lookup(target, "TXT");
+  const lookup = await dns.lookup(plainName(target), "TXT");
   if (!answered(lookup)) {
     result.complete = false;
     return null;

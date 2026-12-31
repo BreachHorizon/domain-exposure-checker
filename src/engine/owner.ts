@@ -136,7 +136,7 @@ export function certificateFacts(der: Uint8Array): CertificateFacts | null {
     const notAfter = Date.parse(certificate.validTo);
     if (Number.isNaN(notBefore) || Number.isNaN(notAfter)) return null;
     return {
-      names: [...(certificate.subjectAltName ?? "").matchAll(/DNS:([^,\s"]+)/g)].map((match) => plainName((match[1] ?? "").toLowerCase())),
+      names: [...(certificate.subjectAltName ?? "").matchAll(/DNS:([^,\s"]+)/g)].map((match) => plainName(match[1] ?? "")),
       issuer: field("O") ?? field("CN") ?? "Unknown issuer",
       selfSigned: certificate.issuer === certificate.subject,
       notBefore,

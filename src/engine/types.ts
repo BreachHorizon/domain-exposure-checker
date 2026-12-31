@@ -158,10 +158,13 @@ export function list(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
+/** Marks text as code. A backtick inside would end the marks early, so it's spelled out like an invisible character. */
+export const asCode = (text: string): string => `\`${text.replaceAll("`", "<U+0060>")}\``;
+
 /**
  * Text from a record inside a sentence. The page and the copied text both show it as code, so it can't
  * pass for our own words, or become a link or an image where it's pasted.
  */
-export const quote = (text: string): string => `\`${(text.length > 60 ? `${text.slice(0, 60)}…` : text).replaceAll("`", "'")}\``;
+export const quote = (text: string): string => asCode(text.length > 60 ? `${text.slice(0, 60)}…` : text);
 
 export const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;

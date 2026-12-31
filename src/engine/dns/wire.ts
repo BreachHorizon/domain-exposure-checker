@@ -39,11 +39,11 @@ export interface DnsMessage {
 }
 
 export function encodeName(name: string): Uint8Array {
-  const trimmed = name.endsWith(".") ? name.slice(0, -1) : name;
+  const trimmed = name.replace(/\.$/, "");
   const labels = trimmed === "" ? [] : trimmed.split(".");
   const out: number[] = [];
   for (const label of labels) {
-    const bytes = new TextEncoder().encode(label);
+    const bytes = labelBytes(label);
     if (bytes.length === 0 || bytes.length > 63) throw new RangeError("invalid DNS label");
     out.push(bytes.length, ...bytes);
   }
@@ -137,16 +137,28 @@ class Reader {
 const isPlain = (byte: number): boolean =>
   (byte >= 0x61 && byte <= 0x7a) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x5f || (byte >= 0x41 && byte <= 0x5a);
 
-/** Keeps letters, digits, hyphens, underscores and a lone wildcard. The rest is escaped the way DNS tools do it. */
-function printable(label: Uint8Array): string {
+/** Keeps letters, digits, hyphens, underscores and a lone wildcard. Any other byte is written as `\DDD`, the way DNS tools do it. */
+function printable(label: Uint8Array | number[]): string {
   if (label.length === 1 && label[0] === 0x2a) return "*";
   let text = "";
   for (const byte of label) text += isPlain(byte) ? String.fromCharCode(byte) : `\\${String(byte).padStart(3, "0")}`;
   return text;
 }
 
-/** The same for a name from somewhere else, so a hostile one stays inert wherever it's shown. */
-export const plainName = (name: string): string => name.split(".").map((label) => printable(new TextEncoder().encode(label))).join(".");
+/** The way back: the exact bytes of a label, with `\DDD` read as one byte. */
+function labelBytes(label: string): number[] {
+  const parts = label.match(/\\(?:[01]\d\d|2[0-4]\d|25[0-5])|[^]/gu) ?? [];
+  return parts.flatMap((part) => (part.length === 4 ? [Number(part.slice(1))] : [...new TextEncoder().encode(part)]));
+}
+
+/** The one form names have in this code: lowercase, without a final dot, and unusual characters as `\DDD`. */
+export function normalName(name: string): string {
+  const trimmed = name.replace(/\.$/, "");
+  return trimmed === "" ? "." : trimmed.split(".").map((label) => printable(labelBytes(label)).toLowerCase()).join(".");
+}
+
+/** The same for a name in someone's text, where a backslash is only a backslash. */
+export const plainName = (text: string): string => normalName(text.replaceAll("\\", "\\092"));
 
 function ipv6(bytes: Uint8Array): string {
   const groups = Array.from({ length: 8 }, (_, i) => ((bytes[i * 2] ?? 0) << 8) | (bytes[i * 2 + 1] ?? 0));
