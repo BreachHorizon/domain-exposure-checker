@@ -11,6 +11,7 @@
   --muted: #435b67;
   --rule: #b7cbd4;
   --tint: #0c253110;
+  --field: #ffffffb3;
   --link: #07587a;
   --dawn: #f2a93b;
   --action: #b3261e;
@@ -41,6 +42,7 @@
     --muted: #a3bac5;
     --rule: #2f5060;
     --tint: #ffffff10;
+    --field: #02090d66;
     --link: #93d4ee;
     --action: #ff9d92;
     --review: #f3c36a;
@@ -84,17 +86,16 @@ button:disabled { opacity: .6; cursor: progress; }
 
 /* Bands of sky and sea run edge to edge, with the content on one shared column. */
 .masthead, .sky, .sea, .footer { padding-inline: max(1.25rem, (100vw - 62rem) / 2); }
-.masthead { display: flex; align-items: center; gap: .75rem; padding-block: 1rem; }
-.masthead nav { margin-left: auto; display: flex; gap: 1.5rem; }
+.masthead { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; padding-block: 1rem; }
+.masthead nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .masthead nav a { color: var(--ink); text-decoration: none; padding-block: .5rem; white-space: nowrap; }
 .masthead nav a:hover, .masthead nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
 .brand { display: flex; align-items: center; gap: .5rem; color: var(--ink); font-weight: 720; letter-spacing: -.01em; text-decoration: none; white-space: nowrap; }
 .brand svg { width: 2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .brand .sun { fill: var(--dawn); stroke: none; }
 .stage { padding: 0 .5rem; border: 1px solid var(--rule); border-radius: 99px; font-size: .8125rem; color: var(--muted); }
-/* The footer repeats every link, so small screens can drop some. */
-@media (max-width: 40rem) { .masthead { gap: .5rem; } .masthead nav { font-size: .9375rem; } .masthead nav a + a { display: none; } }
-@media (max-width: 23.5rem) { .masthead nav { display: none; } }
+/* On a phone the menu gets its own row, so every link stays in sight. */
+@media (max-width: 40rem) { .masthead { padding-block: .75rem .25rem; } .masthead nav { flex-basis: 100%; margin: 0; gap: 0 1.25rem; font-size: 1rem; } }
 
 .sky { background: radial-gradient(48rem 11rem at 76% 100%, color-mix(in srgb, var(--dawn) 38%, transparent), transparent), linear-gradient(var(--sky), var(--haze)); }
 .sea { background: linear-gradient(var(--surface), var(--deep) 44rem); color: var(--ink); }
@@ -102,17 +103,20 @@ button:disabled { opacity: .6; cursor: progress; }
 
 /* The form: your domain stands on the horizon, mirrored in the water. */
 .home form { flex: 1; display: flex; flex-direction: column; }
-.home form .sky { padding-top: clamp(1.25rem, 7vh, 5rem); container-type: inline-size; }
+.home form .sky { padding-top: clamp(1rem, 5vh, 4rem); container-type: inline-size; }
 .home h1 { max-width: 15ch; }
 .lede { max-width: 46ch; margin-top: 1.25rem; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; color: var(--muted); }
-.home label[for="domain"] { display: block; margin-top: clamp(2rem, 7vh, 4.5rem); font-weight: 600; color: var(--muted); }
-#domain, #reflection { font: 680 clamp(1.375rem, calc(100cqi / (max(var(--length, 15), 9) * .62)), 5rem) / 1.2 "Schibsted Grotesk", system-ui, sans-serif; letter-spacing: -.025em; }
-#domain { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); caret-color: var(--dawn); outline: 2px solid transparent; outline-offset: -2px; }
-#domain::placeholder { color: var(--ink); opacity: .32; }
+.home label[for="domain"] { display: block; margin-top: clamp(1.75rem, 5vh, 3.5rem); font-weight: 600; }
+/* The size leaves room for the padding, so a name fits until it's very long. */
+#domain, #reflection { padding-inline: .4em; font: 680 clamp(1.25rem, calc(100cqi / (max(var(--length, 15), 9) * .62 + 1)), 4rem) / 1.2 "Schibsted Grotesk", system-ui, sans-serif; letter-spacing: -.025em; }
+#domain { display: block; width: 100%; margin-top: .5rem; padding-block: .25em; border: 2px solid var(--muted); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--field); color: var(--ink); caret-color: var(--dawn); outline: 2px solid transparent; outline-offset: -2px; }
+#domain:focus { border-color: var(--ink); }
+#domain::placeholder { color: var(--muted); opacity: .75; }
+#domain:placeholder-shown, .sky:has(#domain:placeholder-shown) ~ .sea #reflection { font-weight: 500; }
 .sky:has(#domain:focus) + .horizon { box-shadow: 0 0 1.75rem 3px var(--dawn); }
 .sky:has(#domain[aria-invalid]) + .horizon { background: var(--action); }
 .home .sea { flex: 1; container-type: inline-size; padding-bottom: 4rem; }
-#reflection { overflow: hidden; white-space: nowrap; transform: scaleY(-1); opacity: .3; mask-image: linear-gradient(to top, #000, transparent 88%); user-select: none; pointer-events: none; }
+#reflection { margin-inline: 2px; overflow: hidden; white-space: nowrap; transform: scaleY(-1); opacity: .3; mask-image: linear-gradient(to top, #000, transparent 88%); user-select: none; pointer-events: none; }
 
 .launch { display: grid; gap: 1rem 2rem; align-items: center; margin-top: .75rem; }
 @media (min-width: 48rem) { .launch { grid-template-columns: 1fr auto; } #challenge, #problem, #progress { grid-column: 1 / -1; } }

@@ -36,8 +36,11 @@ for (const file of await readdir("ui/pages")) {
   await writeFile(`${OUT}/${file}`, page.replaceAll(`<a href="${path}">`, `<a href="${path}" aria-current="page">`));
 }
 
+// A copy of this site can link each finding to a page of its own. See the README.
+const guides: unknown = process.env.GUIDES ? JSON.parse(await readFile(process.env.GUIDES, "utf8")) : {};
+
 await build({
   entryPoints: { app: "ui/main.ts", styles: "ui/styles.css" }, outdir: OUT, bundle: true, minify: true, format: "esm", target: "es2022",
-  external: ["/fonts/*"], legalComments: "none", logLevel: "warning",
+  external: ["/fonts/*"], legalComments: "none", logLevel: "warning", define: { SITE_GUIDES: JSON.stringify(guides) },
 });
 await writeFile(`${OUT}/sample.json`, JSON.stringify(await sampleReport()));

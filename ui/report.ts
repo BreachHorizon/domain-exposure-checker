@@ -1,6 +1,6 @@
 import type { Finding, Report, RequestLog, Status } from "../src/engine/types.ts";
 import { copyButton, el, icon, link, prose, recordBlock } from "./dom.ts";
-import { coverage, findingText, headline, LABELS, nameCount, reportText, STATUSES } from "./text.ts";
+import { coverage, findingText, headline, LABELS, nameCount, reportText, STATUSES, uncounted } from "./text.ts";
 
 const part = (title: string, ...body: (Node | string | null | false)[]) => el("div", { class: "part" }, el("h4", {}, title), ...body);
 
@@ -72,7 +72,7 @@ export function renderReport(report: Report, { sample, again, owner }: ReportOpt
     el("p", { class: "lede" }, headline(report)),
     el("ul", { class: "tally" }, ...STATUSES.filter((status) => report.counts[status] > 0).map((status) =>
       el("li", {}, el("a", { href: `#group-${status}` }, icon(status), el("strong", {}, String(report.counts[status])), LABELS[status])))),
-    el("p", { class: "coverage" }, `${coverage(report)} Checked ${checked}.`),
+    el("p", { class: "coverage" }, [coverage(report), uncounted(report), `Checked ${checked}.`].filter(Boolean).join(" ")),
     el("div", { class: "tools" },
       copyButton("Copy for your IT provider", () => reportText(report)),
       el("button", { type: "button", click: () => window.print() }, "Print or save as PDF"),

@@ -9,7 +9,7 @@ class: article
 <h2>What we send</h2>
 <p>Our web requests carry this User-Agent, with the address of this page:</p>
 <pre><code>BreachHorizon/0.1 (+https://&lt;this site&gt;/scanner)</code></pre>
-<p>For one report, that's at most {{site-requests}} requests over HTTPS:</p>
+<p>For one report, that's at most {{site-requests}} requests over HTTPS in total. A redirect counts as a request, and we stop at {{site-requests}}:</p>
 <ul>
   <li><code>/</code>, following up to two redirects within your domain</li>
   <li><code>/.well-known/security.txt</code>, following one redirect within your domain</li>

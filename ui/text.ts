@@ -24,6 +24,13 @@ export function coverage({ coverage: { completed, applicable } }: Pick<Report, "
     : `${completed} of the ${applicable} checks that apply to this domain were completed.`;
 }
 
+/** Optional extras have no label. Without this, the numbers next to the labels don't add up to the number of checks. */
+export function uncounted({ findings, optional }: Pick<Report, "findings" | "optional">): string {
+  if (optional.length === 0) return "";
+  const others = optional.length === 1 ? "The other one is an optional extra" : `The other ${optional.length} are optional extras`;
+  return `The labels above cover ${plural(findings.length, "check")}. ${others}, listed further down.`;
+}
+
 export const nameCount = ({ footprint: { names } }: Pick<Report, "footprint">): string =>
   names === null ? "not counted" : names === 0 ? "none found" : `at least ${names}`;
 

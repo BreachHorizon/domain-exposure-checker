@@ -2,6 +2,7 @@ import type { Report } from "../src/engine/types.ts";
 import { ApiError, getConfig, messageOf, requestReport, requestSample } from "./api.ts";
 import { loadChallenge, passChallenge } from "./challenge.ts";
 import { byId } from "./dom.ts";
+import { withGuides } from "./guides.ts";
 import { ownerSection } from "./owner.ts";
 import { renderReport } from "./report.ts";
 
@@ -34,7 +35,7 @@ function complain(message: string, control?: HTMLElement): void {
 
 async function show(report: Report, sample: boolean): Promise<void> {
   const owner = !sample && (await getConfig()).ownerChecks ? ownerSection(report.domain) : null;
-  output.replaceChildren(...renderReport(report, { sample, owner, again: showForm }));
+  output.replaceChildren(...renderReport(withGuides(report), { sample, owner, again: showForm }));
   form.hidden = true;
   output.hidden = false;
   window.scrollTo(0, 0);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sampleReport } from "../../scripts/sample.ts";
 import type { Finding, Report } from "../../src/engine/types.ts";
-import { coverage, findingText, headline, nameCount, reportText } from "../../ui/text.ts";
+import { withGuides } from "../../ui/guides.ts";
+import { coverage, findingText, headline, nameCount, reportText, uncounted } from "../../ui/text.ts";
 
 const counts = (action: number, review: number, unknown: number): Pick<Report, "counts"> => ({ counts: { action, review, unknown, healthy: 5 } });
 
@@ -18,6 +19,14 @@ describe("the words around a report", () => {
   it("is open about checks that weren't completed", () => {
     assert.match(coverage({ coverage: { completed: 14, applicable: 14 } }), /^All 14 checks/);
     assert.match(coverage({ coverage: { completed: 9, applicable: 14 } }), /^9 of the 14 checks/);
+  });
+
+  it("accounts for every check in the count", async () => {
+    const { findings, optional, coverage: { applicable } } = await sampleReport();
+    assert.equal(findings.length + optional.length, applicable);
+    assert.equal(uncounted({ findings, optional }), `The labels above cover ${findings.length} checks. The other ${optional.length} are optional extras, listed further down.`);
+    assert.match(uncounted({ findings, optional: optional.slice(0, 1) }), /The other one is an optional extra, listed/);
+    assert.equal(uncounted({ findings, optional: [] }), "");
   });
 
   it("only ever calls the number of names a minimum", () => {
@@ -45,6 +54,20 @@ describe("copied text", () => {
     assert.ok(findingText(item, "example.com").includes("- TXT: `a<U+0060>b # Heading [link](https://evil.test)`"));
   });
 
+});
+
+describe("pages that explain a finding", () => {
+  it("come first under Read more, and only where something is left to do", async () => {
+    const report = await sampleReport();
+    const guide = { label: "Our guide", url: "https://site.example/guide" };
+    const guided = withGuides(report, Object.fromEntries([...report.findings, ...report.optional].map(({ id }) => [id, guide])));
+    for (const item of guided.findings) {
+      assert.equal(item.references?.[0] === guide, item.status !== "healthy", item.id);
+      assert.equal(findingText(item, report.domain).includes("Read more: Our guide, https://site.example/guide"), item.status !== "healthy", item.id);
+    }
+    for (const [index, item] of guided.optional.entries()) assert.deepEqual(item.references, [guide, ...(report.optional[index]?.references ?? [])]);
+    assert.deepEqual(withGuides(report), report, "there are none unless the build adds them");
+  });
 });
 
 describe("the sample report", () => {
