@@ -123,6 +123,7 @@ describe("requests to the site being checked", () => {
     };
     assert.match(await say("https://other.test:8443/"), /^healthy: .* It redirects to other\.test:8443, which we didn't follow\.$/);
     assert.match(await say("https://[2606:4700::1111]/"), /redirects to \[2606:4700::1111\], which/);
+    assert.match(await say("https://www.example.com./"), /^unknown: example\.com redirects to www\.example\.com\. We didn't follow because that isn't a normal host name\.$/);
     assert.match(await say("https://example.com:8443/"), /^unknown: example\.com redirects to example\.com:8443\. We didn't follow because we only request HTTPS on its normal port\.$/);
     assert.match(await say("https://**a`b**.example.com/"), /^unknown: example\.com redirects to \\042\\042a\\096b\\042\\042\.example\.com\. We didn't follow because that isn't a normal host name\.$/);
   });

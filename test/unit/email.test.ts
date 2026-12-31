@@ -86,6 +86,16 @@ describe("SPF", () => {
     assert.equal((await spf("v=spf1 include:a+b.test -all", { "a+b.test": { TXT: ["v=spf1 -all"] } })).status, "healthy");
   });
 
+  it("treats a name that can't exist as a mistake, not as the name it resembles", async () => {
+    const zone = { "mail.test": { TXT: ["v=spf1 ip4:93.184.215.1 -all"] } };
+    for (const target of ["mail.test..", ".mail.test", "mail..test", ".", `${"a".repeat(64)}.mail.test`]) {
+      for (const record of [`v=spf1 include:${target} -all`, `v=spf1 redirect=${target}`]) {
+        const result = await spf(record, zone);
+        assert.deepEqual([result.status, /no SPF record/.test(result.title)], ["action", true], record);
+      }
+    }
+  });
+
   it("follows a name that's written with its final dot", async () => {
     const dns = client({ "example.com": { TXT: ["v=spf1 include:_SPF.mail.test. -all"] }, "_spf.mail.test": { TXT: ["v=spf1 ip4:93.184.215.1 -all"] } });
     const result = await evaluateSpf("example.com", dns);

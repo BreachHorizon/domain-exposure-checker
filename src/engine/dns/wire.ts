@@ -153,12 +153,22 @@ function labelBytes(label: string): number[] {
 
 /** The one form names have in this code: lowercase, without a final dot, and unusual characters as `\DDD`. */
 export function normalName(name: string): string {
-  const trimmed = name.replace(/\.$/, "");
-  return trimmed === "" ? "." : trimmed.split(".").map((label) => printable(labelBytes(label)).toLowerCase()).join(".");
+  if (name === "" || name === ".") return ".";
+  // Only one final dot belongs to a name. Dropping it from "a.test.." would turn a mistake into a valid name.
+  return name.replace(/([^.])\.$/, "$1").split(".").map((label) => printable(labelBytes(label)).toLowerCase()).join(".");
 }
 
 /** The same for a name in someone's text, where a backslash is only a backslash. */
 export const plainName = (text: string): string => normalName(text.replaceAll("\\", "\\092"));
+
+/** A name with an empty or oversized part can't exist. */
+export function canExist(name: string): boolean {
+  try {
+    return encodeName(name).length > 1;
+  } catch {
+    return false;
+  }
+}
 
 function ipv6(bytes: Uint8Array): string {
   const groups = Array.from({ length: 8 }, (_, i) => ((bytes[i * 2] ?? 0) << 8) | (bytes[i * 2 + 1] ?? 0));

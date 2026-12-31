@@ -1,5 +1,5 @@
 import { answered, texts, type DnsClient } from "../dns/client.ts";
-import { plainName } from "../dns/wire.ts";
+import { canExist, plainName } from "../dns/wire.ts";
 import { finding, quote, type CheckResult, type Finding, type MailProvider } from "../types.ts";
 
 /** RFC 7208 section 4.6.4: evaluation may cause at most 10 DNS lookups. */
@@ -138,7 +138,9 @@ async function follow(target: string, dns: DnsClient, result: SpfResult): Promis
     result.complete = false; // a macro depends on the message, so it can't be followed here
     return null;
   }
-  const lookup = await dns.lookup(plainName(target), "TXT");
+  const name = plainName(target);
+  if (!canExist(name)) return stop(result, { kind: "broken-include", target }); // no name, so no record (sections 4.3 and 5.2)
+  const lookup = await dns.lookup(name, "TXT");
   if (!answered(lookup)) {
     result.complete = false;
     return null;

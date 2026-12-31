@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { addressesOf, isPublicAddress, onCloudflare } from "../../src/engine/address.ts";
 import { dataOf, DnsClient, dohTransport, texts } from "../../src/engine/dns/client.ts";
-import { decodeMessage, encodeName, encodeQuery, normalName, plainName } from "../../src/engine/dns/wire.ts";
+import { canExist, decodeMessage, encodeName, encodeQuery, normalName, plainName } from "../../src/engine/dns/wire.ts";
 import { answer, fakeDns, readQuestion } from "../support/dns.ts";
 import { client, PUBLIC } from "../support/world.ts";
 
@@ -101,6 +101,14 @@ describe("DNS messages", () => {
     assert.deepEqual(encodeName(plainName("a\\043b")), encodeName("a\\092043b"));
     assert.deepEqual([...encodeName("a\\043b")], [3, 0x61, 0x2b, 0x62, 0]);
     assert.equal(normalName("."), ".");
+  });
+
+  it("never repairs a name that can't exist", () => {
+    for (const name of [".", "a.test..", "a..test", ".a.test", "..", `${"a".repeat(64)}.test`, Array.from({ length: 50 }, () => "abcde").join(".")]) {
+      assert.equal(canExist(normalName(name)), false, name);
+      assert.equal(normalName(normalName(name)), normalName(name), name);
+    }
+    for (const name of ["a.test", "a.test.", "_x.a.test", `${"a".repeat(63)}.test`]) assert.equal(canExist(normalName(name)), true, name);
   });
 });
 

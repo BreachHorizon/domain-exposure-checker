@@ -70,8 +70,8 @@ export class SiteClient {
     const { fetcher, dns, optedOut, zone, userAgent, timeoutMs = 7000 } = this.options;
     const refuse = (reason: string, certain = false): SiteResult => ({ kind: "refused", reason, certain });
     if (url.protocol !== "https:" || url.port !== "") return refuse("we only request HTTPS on its normal port");
-    if (!withinZone(url.hostname, zone)) return refuse("it's on another domain");
     if (!ORDINARY_HOST.test(url.hostname)) return refuse("that isn't a normal host name");
+    if (!withinZone(url.hostname, zone)) return refuse("it's on another domain");
 
     // Every hop is looked up and checked first. Cloudflare's network also refuses private addresses
     // when it connects, which covers a name that changes its answer in between.
@@ -155,7 +155,7 @@ export async function fetchHomepage(site: SiteClient, host: string, zone: string
     const to = shown(next);
     if (next.protocol === "http:") return { kind: "insecure", ...previous, to };
     if (next.protocol !== "https:") return { kind: "not-followed", ...previous, to: `a ${next.protocol} link`, reason: "it isn't a web address" };
-    if (!withinZone(next.hostname, zone)) return { kind: "elsewhere", ...previous, to };
+    if (!withinZone(next.hostname.replace(/\.$/, ""), zone)) return { kind: "elsewhere", ...previous, to };
     if (hop === REDIRECTS_FOLLOWED) return { kind: "not-followed", ...previous, to, reason: `we stop after ${REDIRECTS_FOLLOWED} redirects` };
     url = next;
   }
