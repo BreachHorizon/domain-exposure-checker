@@ -67,13 +67,13 @@ Until the first two secrets and the site key are in place, the API answers that 
 | `OWNER_CHECKS` | `on` turns on the checks for verified owners. |
 | `OPT_OUT_DOMAINS` | Optional secret: domains that opted out by asking, separated by commas. |
 
-To link findings to pages of your own, set `GUIDES` to a JSON file when you build:
+To link findings and blind spots to pages of your own, set `GUIDES` to a JSON file when you build:
 
 ```json
 { "dmarc": { "label": "How to set up DMARC", "url": "https://example.com/dmarc" } }
 ```
 
-The keys are the check IDs in `src/engine/checks`.
+The keys are the IDs in `src/engine/checks`, `src/engine/owner.ts` (the part before the colon) and `src/engine/blindspots.ts`.
 
 ## Where things are
 

@@ -2,6 +2,7 @@ import { plural, type CertificateName, type Finding, type NameReview } from "../
 import { ApiError, messageOf, requestChallenge, runStep, type Ownership } from "./api.ts";
 import { loadChallenge, passChallenge } from "./challenge.ts";
 import { copyButton, el, recordBlock } from "./dom.ts";
+import { withGuide } from "./guides.ts";
 import { findingTicket, requestList } from "./report.ts";
 
 /** The proof lives in this browser only, so its owner can come back once DNS has caught up. */
@@ -168,7 +169,7 @@ function danglingPanel(owned: Ownership, all: CertificateName[]): HTMLElement {
       show(
         el("p", {}, `Checked ${plural(reviewed.length, "name")}. ${findings.length === 0 ? "None of them points to something that's gone." : `${plural(findings.length, "name")} ${findings.length === 1 ? "needs" : "need"} attention.`}`),
         stopped === "" ? "" : el("p", { class: "problem" }, `We stopped early. ${stopped}`),
-        ...findings.map((item) => findingTicket(item, owned.domain, false)),
+        ...findings.map((item) => findingTicket(withGuide(item), owned.domain, false)),
         listed.length === 0 ? "" : el("details", {}, el("summary", {}, `${plural(listed.length, "name")} that didn't simply resolve`),
           el("div", { class: "table" }, el("table", {},
             el("thead", {}, el("tr", {}, ...["Name", "What we saw", "Points to"].map((heading) => el("th", { scope: "col" }, heading)))),
@@ -183,7 +184,7 @@ function dkimPanel(owned: Ownership): HTMLElement {
     "Check DKIM", async (show) => {
       const selectors = input.value.split(/[\s,]+/).filter(Boolean);
       const { findings, requests } = await runStep("dkim", owned, { selectors });
-      show(...findings.map((item) => findingTicket(item, owned.domain, true)), requestList(requests, "Requests for this check"));
+      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), requestList(requests, "Requests for this check"));
     }, el("label", { for: "selectors" }, "Selectors, up to five (optional)"), input);
 }
 
@@ -191,6 +192,6 @@ function certificatePanel(owned: Ownership): HTMLElement {
   return panel("The certificate your server presents", "Public logs show which certificates were issued, not which one you use. This connects to your website, reads the certificate and closes the connection. It doesn't work for sites behind Cloudflare.",
     "Read the certificate", async (show) => {
       const { findings, requests } = await runStep("tls", owned);
-      show(...findings.map((item) => findingTicket(item, owned.domain, true)), findings.length === 0 ? el("p", {}, "This domain has no website address, so there's no certificate to read.") : "", requestList(requests, "Requests for this check"));
+      show(...findings.map((item) => findingTicket(withGuide(item), owned.domain, true)), findings.length === 0 ? el("p", {}, "This domain has no website address, so there's no certificate to read.") : "", requestList(requests, "Requests for this check"));
     });
 }

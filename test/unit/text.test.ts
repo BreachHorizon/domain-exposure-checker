@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sampleReport } from "../../scripts/sample.ts";
 import type { Finding, Report } from "../../src/engine/types.ts";
-import { withGuides } from "../../ui/guides.ts";
+import { blindSpots } from "../../src/engine/blindspots.ts";
+import { withGuide, withGuides } from "../../ui/guides.ts";
 import { coverage, findingText, headline, nameCount, reportText, uncounted } from "../../ui/text.ts";
 
 const counts = (action: number, review: number, unknown: number): Pick<Report, "counts"> => ({ counts: { action, review, unknown, healthy: 5 } });
@@ -60,13 +61,28 @@ describe("pages that explain a finding", () => {
   it("come first under Read more, and only where something is left to do", async () => {
     const report = await sampleReport();
     const guide = { label: "Our guide", url: "https://site.example/guide" };
-    const guided = withGuides(report, Object.fromEntries([...report.findings, ...report.optional].map(({ id }) => [id, guide])));
+    const guided = withGuides(report, Object.fromEntries([...report.findings, ...report.optional, ...report.blindSpots.items].map(({ id }) => [id, guide])));
     for (const item of guided.findings) {
       assert.equal(item.references?.[0] === guide, item.status !== "healthy", item.id);
       assert.equal(findingText(item, report.domain).includes("Read more: Our guide, https://site.example/guide"), item.status !== "healthy", item.id);
     }
     for (const [index, item] of guided.optional.entries()) assert.deepEqual(item.references, [guide, ...(report.optional[index]?.references ?? [])]);
+    for (const [index, item] of guided.blindSpots.items.entries()) assert.deepEqual(item.references, [guide, ...(report.blindSpots.items[index]?.references ?? [])]);
     assert.deepEqual(withGuides(report), report, "there are none unless the build adds them");
+  });
+
+  it("work for findings that carry the name they're about", () => {
+    const guide = { label: "Our guide", url: "https://site.example/guide" };
+    const item: Pick<Finding, "id" | "status" | "references"> = { id: "dangling:old.example.com", status: "action" };
+    assert.deepEqual(withGuide(item, { dangling: guide }).references, [guide]);
+  });
+
+  it("have an ID of their own for each blind spot", async () => {
+    const { findings, optional, skipped } = await sampleReport();
+    for (const mail of ["microsoft365", "google"] as const) {
+      const ids = blindSpots(mail).items.map(({ id }) => id);
+      assert.equal(new Set([...ids, ...[...findings, ...optional, ...skipped].map(({ id }) => id)]).size, ids.length + findings.length + optional.length + skipped.length);
+    }
   });
 });
 

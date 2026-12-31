@@ -83,6 +83,7 @@ export interface RequestLog {
 }
 
 export interface BlindSpot {
+  id: string;
   title: string;
   detail: string;
   references?: Reference[];

@@ -256,13 +256,16 @@ describe("MTA-STS and BIMI", () => {
   });
 
   it("only calls BIMI healthy when DMARC is enforced", async () => {
-    const lookup = await client({ "default._bimi.example.com": { TXT: ["v=BIMI1; l=https://example.com/logo.svg"] } }).lookup("default._bimi.example.com", "TXT");
-    assert.equal(statusOf(checkBimi("example.com", lookup, true)), "healthy");
-    assert.equal(statusOf(checkBimi("example.com", lookup, false)), "review");
-    assert.equal(statusOf(checkBimi("example.com", lookup, null)), "unknown"); // DMARC itself couldn't be read
-    const declined = await client({ "default._bimi.example.com": { TXT: ["v=BIMI1; l=; a=;"] } }).lookup("default._bimi.example.com", "TXT");
-    assert.equal(statusOf(checkBimi("example.com", declined, false)), "optional");
-    assert.equal(statusOf(checkBimi("example.com", await client({ "example.com": {} }).lookup("default._bimi.example.com", "TXT"), true)), "optional");
+    const read = async (...records: string[]) => client({ "default._bimi.example.com": { TXT: records } }).lookup("default._bimi.example.com", "TXT");
+    // The last one is Google's own example: the logo sits inside the certificate file.
+    for (const record of ["v=BIMI1; l=https://example.com/logo.svg", "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/logo.pem", "v=BIMI1;l=;a=https://example.com/logo.pem"]) {
+      const lookup = await read(record);
+      assert.equal(statusOf(checkBimi("example.com", lookup, true)), "healthy", record);
+      assert.equal(statusOf(checkBimi("example.com", lookup, false)), "review", record);
+      assert.equal(statusOf(checkBimi("example.com", lookup, null)), "unknown", record); // DMARC itself couldn't be read
+    }
+    for (const declined of ["v=BIMI1; l=; a=;", "v=BIMI1; l=;", "v=BIMI1; l= ; a= ", "v=BIMI1"]) assert.equal(statusOf(checkBimi("example.com", await read(declined), false)), "optional", declined);
+    assert.equal(statusOf(checkBimi("example.com", await read(), true)), "optional");
   });
 });
 

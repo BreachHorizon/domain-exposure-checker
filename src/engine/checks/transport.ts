@@ -165,8 +165,9 @@ export function checkBimi(domain: string, txt: Lookup, dmarcEnforced: boolean | 
   if (record === undefined) {
     return optional({ id: "bimi", title: "BIMI", references, summary: "Not set up. It lets some inboxes show your logo next to your email." });
   }
-  const logo = record.split(";").map((field) => field.trim()).find((field) => /^l\s*=/i.test(field))?.replace(/^l\s*=\s*/i, "") ?? "";
-  if (logo === "") {
+  // The certificate in a= holds the logo too, so a record that leaves l= empty is complete. Google asks for exactly that.
+  const names = (tag: "l" | "a") => record.split(";").some((field) => new RegExp(`^\\s*${tag}\\s*=\\s*\\S`, "i").test(field));
+  if (!names("l") && !names("a")) {
     return optional({ id: "bimi", title: "BIMI", references, summary: "Declined. The record names no logo, which tells inboxes not to show one." });
   }
   const evidence = [{ label: `default._bimi.${domain}`, value: record }];

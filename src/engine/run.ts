@@ -12,7 +12,7 @@ import { discard, fetchHomepage, withinZone, type SiteClient } from "./site.ts";
 import { plural, skipped, type CheckResult, type DirectRequest, type Finding, type Footprint, type Report, type RequestLog, type Status } from "./types.ts";
 
 /** Change this whenever a rule changes, so two reports can be compared fairly. */
-export const RULES_VERSION = "2026-12-31";
+export const RULES_VERSION = "2026-12-31.2";
 
 /**
  * Most requests one public report may send. With the bot check they add up to 48, and a free
