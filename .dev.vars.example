@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development. These values are public test values, not real secrets.
+APP_SECRET=local-development-only-not-a-real-secret
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# Optional. Without a key, certificate searches use a small shared allowance meant for evaluation.
+# CT_API_KEY=

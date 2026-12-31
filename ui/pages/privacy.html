@@ -1,0 +1,25 @@
+<!--
+title: Privacy | Breach Horizon
+description: What Breach Horizon does with the domain you enter and with your IP address.
+class: article
+-->
+<h1>Privacy</h1>
+<p class="lede">We don't store reports, we don't use analytics, and we don't set cookies. This page covers what does happen to your data.</p>
+<p class="notice">Preview draft. Who runs the service and how to reach them will be added before launch.</p>
+
+<h2>The domain you check</h2>
+<p>We use it to run the check, then forget it. It goes to:</p>
+<ul>
+  <li><strong>Cloudflare's DNS resolver</strong>, which answers the DNS lookups</li>
+  <li><strong>SSLMate</strong>, which searches the public certificate logs</li>
+  <li><strong>the website itself</strong>, which sees requests from Cloudflare's network, not from you.</li>
+</ul>
+
+<h2>Your IP address</h2>
+<p>We use it to stop abuse. We turn it into a scrambled code with a secret that only we hold, and count checks against that code. The code changes every day, and the counter deletes itself after about 25 hours. We count checks per domain the same way. We don't store the address itself.</p>
+
+<h2>Cloudflare</h2>
+<p>Cloudflare hosts this site, so it handles every request, including your IP address. We've switched off request logging for the check. Its Turnstile service checks that you aren't a bot, and looks at technical signals from your browser to do that. Turnstile loads when you start using the form.</p>
+
+<h2>Your browser</h2>
+<p>If you start verifying a domain, your browser keeps the domain and a proof for up to 72 hours, so you can come back after your DNS has updated. A button on the page removes it. Nothing else is saved.</p>

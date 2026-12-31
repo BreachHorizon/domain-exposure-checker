@@ -1,0 +1,144 @@
+import { addressesOf } from "./address.ts";
+import type { DnsClient } from "./dns/client.ts";
+import type { DirectRequest } from "./types.ts";
+
+export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
+
+export type SiteResult =
+  | { kind: "response"; response: Response }
+  /** A safety rule stopped the request before it was sent. certain: nobody else could complete it either. */
+  | { kind: "refused"; reason: string; certain: boolean }
+  | { kind: "failed"; reason: string; tls: "certificate" | "handshake" | null };
+
+export interface SiteOptions {
+  fetcher: Fetcher;
+  dns: DnsClient;
+  userAgent: string;
+  /** Requests never leave this registrable domain. */
+  zone: string;
+  limit: number;
+  timeoutMs?: number;
+}
+
+export const withinZone = (host: string, zone: string): boolean => host === zone || host.endsWith(`.${zone}`);
+
+/**
+ * Statuses Cloudflare's network returns when it can't complete a Worker's request.
+ * Hosts it doesn't proxy are always contacted in strict mode, so 526 means the certificate failed.
+ */
+const EDGE_FAILURE: Record<number, { reason: string; tls: "certificate" | "handshake" | null }> = {
+  520: { reason: "the server sent an invalid reply", tls: null },
+  521: { reason: "the server refused the connection", tls: null },
+  522: { reason: "the connection timed out", tls: null },
+  523: { reason: "the server is unreachable", tls: null },
+  524: { reason: "the server took too long to answer", tls: null },
+  525: { reason: "the secure handshake failed", tls: "handshake" },
+  526: { reason: "the certificate couldn't be verified", tls: "certificate" },
+  530: { reason: "the address didn't resolve", tls: null },
+};
+
+/** The only code that sends HTTP requests to the domain being checked. */
+export class SiteClient {
+  readonly log: DirectRequest[] = [];
+  private readonly options: SiteOptions;
+  private remaining: number;
+
+  constructor(options: SiteOptions) {
+    this.options = options;
+    this.remaining = options.limit;
+  }
+
+  async get(url: URL, accept: string): Promise<SiteResult> {
+    const { fetcher, dns, zone, userAgent, timeoutMs = 7000 } = this.options;
+    const refuse = (reason: string, certain = false): SiteResult => ({ kind: "refused", reason, certain });
+    if (url.protocol !== "https:" || url.port !== "") return refuse("we only request HTTPS on its normal port");
+    if (!withinZone(url.hostname, zone)) return refuse("it's on another domain");
+    if (this.remaining <= 0) return refuse("the request limit was reached");
+
+    // Every hop is resolved and checked first. Cloudflare's network also refuses private addresses
+    // when it connects, which covers a name that changes its answer in between.
+    const { addresses, complete } = await addressesOf(dns, url.hostname);
+    if (addresses.some((address) => !address.public)) return refuse("it points to a private address", true);
+    if (!complete) return refuse("its address couldn't be looked up");
+    if (addresses.length === 0) return refuse("it has no address", true);
+
+    this.remaining -= 1;
+    const target = new URL(url);
+    target.username = "";
+    target.password = "";
+    target.hash = "";
+    const request = `GET ${target.href.length > 200 ? `${target.href.slice(0, 200)}…` : target.href}`;
+    try {
+      const response = await fetcher(target.href, {
+        method: "GET",
+        redirect: "manual",
+        cache: "no-store",
+        headers: { "user-agent": userAgent, accept },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const failure = EDGE_FAILURE[response.status];
+      if (failure) {
+        discard(response);
+        this.log.push({ request, outcome: failure.reason });
+        return { kind: "failed", ...failure };
+      }
+      this.log.push({ request, outcome: `${response.status}` });
+      return { kind: "response", response };
+    } catch (error) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      const certificate = !timedOut && error instanceof Error && /certificate/i.test(`${error.message} ${String(error.cause ?? "")}`);
+      const reason = timedOut ? "the connection timed out" : certificate ? "the certificate couldn't be verified" : "the connection failed";
+      this.log.push({ request, outcome: reason });
+      return { kind: "failed", reason, tls: certificate ? "certificate" : null };
+    }
+  }
+}
+
+/** Not awaited: a slow server must not be able to hold up the report. */
+export function discard(response: Response): void {
+  response.body?.cancel().catch(() => undefined);
+}
+
+export type Homepage =
+  | { kind: "page"; host: string; status: number; headers: Headers }
+  | { kind: "elsewhere"; host: string; to: string; headers: Headers }
+  | { kind: "insecure"; host: string; to: string; headers: Headers }
+  /** It redirects within the domain, to a name nobody can reach. */
+  | { kind: "dead-end"; host: string; to: string; reason: string }
+  | { kind: "failed"; host: string; reason: string; tls: "certificate" | "handshake" | null }
+  | { kind: "not-sent"; reason: string };
+
+const REDIRECTS_FOLLOWED = 2;
+
+/** Requests the homepage the way a browser would, following at most two redirects within the domain. */
+export async function fetchHomepage(site: SiteClient, host: string, zone: string): Promise<Homepage> {
+  let url = new URL(`https://${host}/`);
+  let from = host;
+  for (let hop = 0; ; hop += 1) {
+    const result = await site.get(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
+    if (result.kind === "refused") {
+      const { reason, certain } = result;
+      return certain && hop > 0 ? { kind: "dead-end", host: from, to: url.hostname, reason } : { kind: "not-sent", reason };
+    }
+    if (result.kind === "failed") return { kind: "failed", host: url.hostname, reason: result.reason, tls: result.tls };
+    const { response } = result;
+    discard(response); // only the headers matter
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status > 399 || location === null) {
+      return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
+    }
+    let next: URL;
+    try {
+      next = new URL(location, url);
+    } catch {
+      return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
+    }
+    if (next.protocol === "http:") return { kind: "insecure", host: url.hostname, to: next.hostname, headers: response.headers };
+    if (!withinZone(next.hostname, zone)) return { kind: "elsewhere", host: url.hostname, to: next.hostname, headers: response.headers };
+    if (hop === REDIRECTS_FOLLOWED || next.protocol !== "https:" || next.port !== "") {
+      return { kind: "page", host: url.hostname, status: response.status, headers: response.headers };
+    }
+    from = url.hostname;
+    url = next;
+  }
+}

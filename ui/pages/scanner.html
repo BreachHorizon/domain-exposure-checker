@@ -1,0 +1,33 @@
+<!--
+title: Our requests and opting out | Breach Horizon
+description: What Breach Horizon sends to a website, how often, and how to stop it.
+class: article
+-->
+<h1>Seeing our requests in your logs?</h1>
+<p class="lede">Someone asked Breach Horizon to check your domain. They had to confirm that they own it or have permission. Here's exactly what we send, and how to stop it.</p>
+
+<h2>What we send</h2>
+<p>Our web requests carry this User-Agent, with the address of this page:</p>
+<pre><code>BreachHorizon/0.1 (+https://&lt;this site&gt;/scanner)</code></pre>
+<p>For one report, that's at most {{site-requests}} requests over HTTPS:</p>
+<ul>
+  <li><code>/</code>, following up to two redirects within your domain</li>
+  <li><code>/.well-known/security.txt</code>, following one redirect within your domain</li>
+  <li><code>/.well-known/mta-sts.txt</code> on your <code>mta-sts</code> name, only if your DNS announces it.</li>
+</ul>
+<p>We contact a site for at most {{site-reports}} reports a day, no matter how many people ask. Later reports that day use public records only.</p>
+<p>If you've verified the domain yourself, the live certificate check also opens a TLS connection to your site and closes it as soon as the certificate arrives.</p>
+
+<h2>What we never do</h2>
+<p>We don't scan ports, submit forms, guess passwords or file names, follow links, or test for vulnerabilities. We never connect to your mail servers.</p>
+
+<h2>How to opt out</h2>
+<p>Add this DNS record. It covers the domain and everything under it, and it works as soon as DNS shows it:</p>
+<dl class="record">
+  <div><dt>Name</dt><dd><code>_breach-horizon.yourdomain.com</code></dd></div>
+  <div><dt>Type</dt><dd><code>TXT</code></dd></div>
+  <div><dt>Value</dt><dd><code>opt-out</code></dd></div>
+</dl>
+<p>We look for it before every report. While it's there, we don't contact your site or run any other check on it. If we can't tell, we don't contact your site either.</p>
+<p>You can also block the User-Agent above. That stops the web requests, but not lookups of your public records.</p>
+<p class="fine">This is a preview. A contact address for questions and complaints will be added here before launch.</p>

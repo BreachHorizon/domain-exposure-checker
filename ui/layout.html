@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#cfe1ea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1a23">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="{{class}}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <a class="brand" href="/">
+    <svg viewBox="0 0 32 24" aria-hidden="true"><path class="sun" d="M8 14a8 8 0 0 1 16 0z"/><path d="M2 14h28M9 18.5h14M13 23h6"/></svg>
+    Breach Horizon
+  </a>
+  <span class="stage">Preview</span>
+  <nav aria-label="Main">
+    <a href="/how-it-works">How it works</a>
+    <a href="/scanner">Our requests</a>
+  </nav>
+</header>
+<main id="main">
+{{content}}
+</main>
+<footer class="footer">
+  <p>Breach Horizon reads public signals. It isn't a security audit, and a clean report doesn't mean you're safe.</p>
+  <nav aria-label="Footer">
+    <a href="/how-it-works">How it works</a>
+    <a href="/scanner">Our requests and opting out</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+  </nav>
+</footer>
+</body>
+</html>

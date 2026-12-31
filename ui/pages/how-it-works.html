@@ -1,0 +1,64 @@
+<!--
+title: How it works | Breach Horizon
+description: What Breach Horizon checks, where each answer comes from, and what the labels mean.
+class: article
+-->
+<h1>How it works</h1>
+<p class="lede">Every answer comes from something anyone on the internet can already look up, or from a normal visit to your website.</p>
+
+<h2>What happens when you press the button</h2>
+<ol>
+  <li>You confirm that you may check the domain, and a bot check runs in the background.</li>
+  <li>We look up your public DNS records through Cloudflare's resolver, 1.1.1.1.</li>
+  <li>We search the public certificate logs through SSLMate's certificate search.</li>
+  <li>We send your site at most {{site-requests}} ordinary web requests: your homepage and up to two redirects on the same domain, <code>security.txt</code>, and your mail policy file if you announce one.</li>
+  <li>You get the report. We don't keep a copy.</li>
+</ol>
+
+<h2>What the labels mean</h2>
+<dl class="meanings">
+  <div data-status="action"><dt>Action recommended</dt><dd>Something is broken, or leaves an opening that's easy to misuse. Fix it soon.</dd></div>
+  <div data-status="review"><dt>Review</dt><dd>It works, but it could be stronger, or only you can say whether it's intended.</dd></div>
+  <div data-status="unknown"><dt>Insufficient evidence</dt><dd>We couldn't get a clear answer. It's not good news or bad news.</dd></div>
+  <div data-status="healthy"><dt>Healthy</dt><dd>What we could see matches good practice. It doesn't rule out problems we can't see.</dd></div>
+</dl>
+<p>There's no overall grade. A single letter would hide the difference between "all good" and "we couldn't tell".</p>
+<p>Some protections are worth having but fine to skip, such as DNSSEC, CAA, MTA-STS, BIMI, a Content Security Policy and <code>security.txt</code>. If you don't have them, the report lists them as optional extras, not problems.</p>
+
+<h2>What we check</h2>
+<div class="table">
+<table>
+  <thead><tr><th scope="col">Check</th><th scope="col">Where the answer comes from</th><th scope="col">Healthy means</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">DMARC</th><td>DNS, following RFC 9989 (May 2026)</td><td>Failing mail is quarantined or rejected, subdomains included</td></tr>
+    <tr><th scope="row">SPF</th><td>DNS, including every record it refers to</td><td>One record without mistakes, well under the limit of ten lookups, ending in <code>~all</code> or <code>-all</code></td></tr>
+    <tr><th scope="row">MTA-STS</th><td>DNS and your policy file</td><td>The policy is enforced and covers your mail servers</td></tr>
+    <tr><th scope="row">BIMI</th><td>DNS</td><td>A logo record exists and DMARC is enforced for all your mail</td></tr>
+    <tr><th scope="row">HTTPS</th><td>One request to your homepage</td><td>The connection and certificate were verified</td></tr>
+    <tr><th scope="row">Certificate expiry</th><td>Public certificate logs</td><td>A certificate on record isn't due for renewal yet</td></tr>
+    <tr><th scope="row">HSTS</th><td>A header on the same homepage response</td><td>Browsers remember to use HTTPS for six months or more</td></tr>
+    <tr><th scope="row">Browser protections</th><td>Headers on the same homepage response</td><td>Other sites can't frame yours, and browsers don't guess file types</td></tr>
+    <tr><th scope="row"><code>security.txt</code></th><td>One request to your site, and one more if it redirects</td><td>It has a contact and hasn't expired</td></tr>
+    <tr><th scope="row">Name servers</th><td>DNS</td><td>At least two are listed</td></tr>
+    <tr><th scope="row">Mail servers</th><td>DNS</td><td>The names resolve. We never connect to them</td></tr>
+    <tr><th scope="row">Website address</th><td>DNS</td><td>It's a public address</td></tr>
+    <tr><th scope="row">DNSSEC</th><td>The resolver's own validation</td><td>The signatures check out</td></tr>
+    <tr><th scope="row">CAA</th><td>DNS</td><td>A record limits who may issue certificates</td></tr>
+    <tr><th scope="row">Public names</th><td>Public certificate logs</td><td>No label, just a count. We show the names to a verified owner</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Checks for a domain's owner</h2>
+<p>Prove that you control a domain by adding a DNS record, and you can also:</p>
+<ul>
+  <li>list every name found in current public certificates</li>
+  <li>find DNS names that point to something that no longer exists</li>
+  <li>check your DKIM keys</li>
+  <li>read the certificate your server presents right now, unless the site is behind Cloudflare.</li>
+</ul>
+<p>The record holds a code that anyone can read. It's useless without the matching proof, which stays in your browser for up to 72 hours. We look the record up again before every owner check, so deleting it ends access at once.</p>
+
+<h2>What we can't see</h2>
+<p>We see one moment from one place on the internet. We can't see who signs in, whether they use a second factor, how your computers are set up, or whether your backups work. A report with no problems isn't proof that you're secure.</p>
+<p class="fine">Rules version {{rules}}.</p>

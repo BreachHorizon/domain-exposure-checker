@@ -1,0 +1,28 @@
+{
+  "name": "breach-horizon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "npm run build:site && wrangler dev",
+    "build:site": "node scripts/build.ts",
+    "build": "npm run build:site && wrangler deploy --dry-run --env preview --outdir dist/worker",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui",
+    "test": "node --test --test-timeout=20000 \"test/unit/*.test.ts\"",
+    "test:integration": "npm run build && node --test --test-timeout=60000 \"test/integration/*.test.ts\"",
+    "deploy:preview": "npm run typecheck && npm test && npm run test:integration && wrangler deploy --env preview"
+  },
+  "dependencies": {
+    "tldts": "7.6.9"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261210.1",
+    "typescript": "7.0.2",
+    "wrangler": "4.175.0"
+  }
+}

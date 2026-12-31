@@ -1,0 +1,49 @@
+<!--
+title: Breach Horizon: see your domain the way a stranger does
+description: A free, non-intrusive check of what your domain reveals in public, with plain steps to fix it.
+class: home
+-->
+<form id="check" novalidate>
+  <div class="sky">
+    <h1>See your domain the way a stranger does.</h1>
+    <p class="lede">Breach Horizon checks public records and makes a few ordinary requests to your website. You get a plain list of what to fix, and how.</p>
+    <label for="domain">Your domain</label>
+    <input id="domain" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="yourcompany.com" aria-describedby="problem">
+  </div>
+  <div class="horizon"></div>
+  <div class="sea">
+    <p id="reflection" aria-hidden="true">yourcompany.com</p>
+    <div class="launch">
+      <div class="consent">
+        <input id="authorized" type="checkbox" aria-describedby="problem">
+        <label for="authorized">I own this domain or have permission to check it, and I accept the <a href="/terms">terms</a>.</label>
+      </div>
+      <button class="primary" type="submit">Check this domain</button>
+      <div id="challenge"></div>
+      <p id="problem" role="alert"></p>
+      <p id="progress" role="status"></p>
+    </div>
+    <p class="promise">No port scans. No login attempts. Your report isn't stored. <button class="link" id="sample" type="button">See a sample report</button></p>
+    <noscript><p class="promise">The check needs JavaScript. The other pages work without it.</p></noscript>
+
+    <section aria-labelledby="looks-at">
+      <h2 id="looks-at">What it looks at</h2>
+      <dl class="topics">
+        <div><dt>Email</dt><dd>Could someone send mail that looks like it's from you? We read the records that tell other mail servers what to trust.</dd></div>
+        <div><dt>Website</dt><dd>Does your site keep visitors on a secure connection? We open your homepage once and read how it answers.</dd></div>
+        <div><dt>Certificates</dt><dd>Is yours about to run out? How many of your names can anyone look up? We search the public certificate logs.</dd></div>
+        <div><dt>DNS</dt><dd>Do your records point where they should, and would they survive one server failing? We ask a public resolver.</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="never">
+      <h2 id="never">What it never does</h2>
+      <p>It doesn't scan ports, guess passwords or try to break in. It sends your site at most {{site-requests}} ordinary web requests, and your report lists every one.</p>
+    </section>
+    <section aria-labelledby="unseen">
+      <h2 id="unseen">What it can't see</h2>
+      <p>A stolen password or an unprotected admin account doesn't show up in public records. So every report ends with a short list to check from the inside.</p>
+    </section>
+  </div>
+</form>
+<div id="report" hidden></div>
+<script type="module" src="/app.js"></script>
